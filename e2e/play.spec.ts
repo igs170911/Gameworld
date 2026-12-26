@@ -18,6 +18,13 @@ function collectProblems(page: Page): string[] {
   return problems;
 }
 
+/** 等畫面真的畫了幾格：測試機很慢，等秒數不準 */
+async function frames(page: Page, count: number): Promise<void> {
+  await page.evaluate(async (left) => {
+    for (let i = 0; i < left; i++) await new Promise(requestAnimationFrame);
+  }, count);
+}
+
 async function open(page: Page): Promise<void> {
   await page.goto('/');
   await page.locator('#play:not([disabled])').click({ timeout: 60_000 });
@@ -91,6 +98,7 @@ test('站起來、走動、摸東西、關掉說話聲音，再坐回來', async
 });
 
 test('走動時跳、蹲下、做動作，再偷一把瓜子', async ({ page }) => {
+  test.setTimeout(300_000);
   const problems = collectProblems(page);
   await open(page);
   await page.locator('#look').click();
@@ -103,9 +111,9 @@ test('走動時跳、蹲下、做動作，再偷一把瓜子', async ({ page }) 
   // 點阿舅，人會自己走過去
   const note = page.locator('#note');
   const steal = talk.getByRole('button', { name: '偷拿瓜子' });
-  await page.waitForTimeout(3000);
+  await frames(page, 120);
   await page.mouse.click(237, 420);
-  await expect(steal).toBeVisible({ timeout: 90_000 });
+  await expect(steal).toBeVisible({ timeout: 150_000 });
   await steal.click();
   await expect(note).toHaveText(/瓜子/);
   expect(problems).toEqual([]);
