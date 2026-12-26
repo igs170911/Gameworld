@@ -8,9 +8,19 @@ interface Note {
 
 const WIN_TUNE = [523, 659, 784, 1047, 784, 1047, 1319];
 
-const RECORDED = ['slap', 'shuffle', 'crunch', 'pour', 'click', 'creak', 'crackers'] as const;
+const RECORDED = [
+  'slap',
+  'shuffle',
+  'crunch',
+  'pour',
+  'click',
+  'creak',
+  'scrape',
+  'crackers',
+] as const;
 type Recorded = (typeof RECORDED)[number];
-export type Noise = 'slap' | 'draw' | 'crunch' | 'pour' | 'click' | 'ring' | 'boom' | 'door';
+export type Noise =
+  'scrape' | 'slap' | 'draw' | 'crunch' | 'pour' | 'click' | 'ring' | 'boom' | 'door';
 
 /** 音效：拍牌、倒茶這些用錄好的，提示音用合成的 */
 export class Sound {
@@ -63,7 +73,8 @@ export class Sound {
 
   /** 摸家裡東西的小聲音 */
   make(noise: Noise): void {
-    if (noise === 'slap' || noise === 'crunch' || noise === 'click') this.record(noise, 0.9);
+    if (noise === 'scrape' || noise === 'slap' || noise === 'crunch' || noise === 'click')
+      this.record(noise, 0.9);
     else if (noise === 'pour') this.record(noise, 1);
     else if (noise === 'draw') this.draw();
     else if (noise === 'door') this.record('creak', 0.8);

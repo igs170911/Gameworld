@@ -1,15 +1,18 @@
 import { EYE } from './view';
 
 /** 站起來的眼睛高度；坐沙發矮一點。地板在 -7.2 */
-const STANDING = 9.6;
+const STANDING = 11;
 const ON_SOFA = 4.6;
+/** 站起來會往後退到椅子後面 */
+const BEHIND_CHAIR = 13.5;
 const SPEED = 11;
 const BODY = 1.6;
 const ROOM = { left: -17.5, right: 17.5, back: -17.5, front: 22 } as const;
 
-/** 走路會撞到的東西：桌子、三個人、電視櫃、電扇、盆栽、椅子 [x, z, 半徑] */
+/** 走路會撞到的東西：桌子、自己的椅子、三個人、電視櫃、電扇、盆栽、椅子 [x, z, 半徑] */
 const ROUND = [
   [0, 0, 5.4],
+  [0, 8, 1.7],
   [6.3, -5, 2.6],
   [0, -8, 2.6],
   [-6.3, -5, 2.6],
@@ -78,7 +81,7 @@ export class Walker {
   }
 
   stand(): void {
-    this.at = keepClear({ x: EYE[0], z: EYE[2] + 2 });
+    this.at = keepClear({ x: EYE[0], z: BEHIND_CHAIR });
     this.height = STANDING;
   }
 

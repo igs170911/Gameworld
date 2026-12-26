@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { bytesOf } from '../art/dataUrl';
 
 /** 一個零件的描述；數字欄位是資料在檔案裡的位置。格式由 render/export.py 產生 */
 interface Entry {
@@ -35,10 +34,11 @@ export interface Part {
   readonly neck: readonly number[];
 }
 
+/** 模型包在那張地圖的程式裡（data: 網址），解開來 */
 async function inflate(dataUrl: string): Promise<ArrayBuffer> {
-  const stream = new Blob([bytesOf(dataUrl)])
-    .stream()
-    .pipeThrough(new DecompressionStream('deflate-raw'));
+  const text = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
+  const packed = Uint8Array.from(text, (char) => char.charCodeAt(0));
+  const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   return new Response(stream).arrayBuffer();
 }
 
@@ -58,6 +58,19 @@ function positions(entry: Entry, raw: Uint16Array): Float32Array {
     const axis = i % 3;
     const part = (raw[axis * count + Math.floor(i / 3)] ?? 0) / 65535;
     return (min[axis] ?? 0) + part * (size[axis] ?? 0);
+  });
+}
+
+/** 位置和貼圖座標：存跟前一點的差，正負交錯，先放全部低位元組、再放高位元組。每個軸重新開始 */
+function undiff(body: ArrayBuffer, at: number, length: number, count: number): Uint16Array {
+  const low = new Uint8Array(body, at, length);
+  const high = new Uint8Array(body, at + length, length);
+  let last = 0;
+  return Uint16Array.from({ length }, (_, i) => {
+    if (i % count === 0) last = 0;
+    const zigzag = (low[i] ?? 0) | ((high[i] ?? 0) << 8);
+    last += (zigzag >>> 1) ^ -(zigzag & 1);
+    return last;
   });
 }
 
@@ -88,9 +101,9 @@ function addMoods(geometry: THREE.BufferGeometry, entry: Entry, body: ArrayBuffe
 function toPart(entry: Entry, body: ArrayBuffer): Part {
   const { count, name, veil, atlas, moods = [], neck = [] } = entry;
   const geometry = new THREE.BufferGeometry();
-  const place = positions(entry, new Uint16Array(body, entry.p, count * 3));
+  const place = positions(entry, undiff(body, entry.p, count * 3, count));
   const normal = weave(new Int8Array(body, entry.n, count * 3), new Int8Array(count * 4), count, 4);
-  const uv = weave(new Uint16Array(body, entry.u, count * 2), new Uint16Array(count * 2), count, 2);
+  const uv = weave(undiff(body, entry.u, count * 2, count), new Uint16Array(count * 2), count, 2);
   const shine = weave(
     new Uint8Array(body, entry.g, count * 2),
     new Uint8Array(count * 4),

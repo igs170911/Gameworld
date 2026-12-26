@@ -1,20 +1,3 @@
-import envUrl from './assets/env.webp';
-import eyesUrl from './assets/eyes.webp';
-import floorUrl from './assets/floor.webp';
-import furnitureUrl from './assets/furniture.webp';
-import grainUrl from './assets/grain.webp';
-import hairUrl from './assets/hair.webp';
-import leafUrl from './assets/leaf.webp';
-import marketUrl from './assets/market.webp';
-import nightUrl from './assets/night.webp';
-import peopleUrl from './assets/people.webp';
-import shellUrl from './assets/shell.webp';
-import showUrl from './assets/show.webp';
-import tableUrl from './assets/table.webp';
-import tileUrl from './assets/tile.webp';
-import peopleModel from './assets/people.bin?inline';
-import roomModel from './assets/room.bin?inline';
-
 export type PictureName =
   | 'env'
   | 'eyes'
@@ -31,28 +14,16 @@ export type PictureName =
   | 'table'
   | 'tile';
 
-/** 一個可以走進去的地方要用到的檔案。門外以後要蓋新地方，就再寫一份，走到門口才載入 */
+/** 一個可以走進去的地方要用到的檔案。要蓋新地方就再寫一份，加進 MAPS */
 export interface Place {
   readonly models: readonly string[];
   readonly pictures: Readonly<Record<PictureName, string>>;
 }
 
-export const LIVING_ROOM: Place = {
-  models: [roomModel, peopleModel],
-  pictures: {
-    env: envUrl,
-    eyes: eyesUrl,
-    floor: floorUrl,
-    furniture: furnitureUrl,
-    grain: grainUrl,
-    hair: hairUrl,
-    leaf: leafUrl,
-    market: marketUrl,
-    night: nightUrl,
-    people: peopleUrl,
-    shell: shellUrl,
-    show: showUrl,
-    table: tableUrl,
-    tile: tileUrl,
-  },
-};
+/** 每張地圖自己一包，走到了才下載。加新地方就在這裡加一行 */
+const MAPS = {
+  livingRoom: async () => (await import('./livingRoom')).LIVING_ROOM,
+} as const;
+export type MapName = keyof typeof MAPS;
+
+export const fetchMap = (name: MapName): Promise<Place> => MAPS[name]();

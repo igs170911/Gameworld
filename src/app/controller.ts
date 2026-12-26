@@ -5,7 +5,7 @@ import { find } from '../ui/dom';
 import { placeTag, renderBar, renderHand, renderTag } from '../ui/hud';
 import { showResult } from '../ui/sheets';
 import type { Sound } from '../ui/sound';
-import { remarkOnScores, remarksOn, someone, speak } from './chatter';
+import { remarkOnScores, remarksOn, whileWaiting } from './chatter';
 import type { Family } from './family';
 import type { ActionId, Happening } from './narration';
 import { describeWaits, handOrder, nameOf, narrate, whatHappened, zodiacOf } from './narration';
@@ -52,6 +52,7 @@ export class Controller {
       top: height < 480 ? 0 : find('top').offsetHeight + 26,
       bottom,
     });
+    document.documentElement.style.setProperty('--bar', `${bottom}px`);
     if (this.playing) this.renderCards();
   }
 
@@ -121,7 +122,7 @@ export class Controller {
 
   /** 你想太久，家人會催 */
   private readonly nag = (): void => {
-    this.family.chat([speak(someone(Math.random), 'waiting', Math.random)]);
+    this.family.chat(whileWaiting(Math.random));
     this.timer = window.setTimeout(this.nag, PATIENCE * 2);
   };
 

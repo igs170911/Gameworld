@@ -42,6 +42,27 @@ test('在手機尺寸打完一整局，沒有任何錯誤', async ({ page }) => 
   expect(problems).toEqual([]);
 });
 
+test('坐著跟家人聊天，換話題，再結束', async ({ page }) => {
+  const problems = collectProblems(page);
+  await open(page);
+  const talk = page.locator('#talk');
+  await expect(async () => {
+    // 阿嬤坐在正對面
+    await page.mouse.click(195, 200);
+    await expect(talk).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 30_000 });
+  const choices = talk.locator('.choices button');
+  await expect(choices).toHaveCount(4);
+  const before = await choices.allTextContents();
+  await talk.getByRole('button', { name: '換話題' }).click();
+  expect(await choices.allTextContents()).not.toEqual(before);
+  await choices.first().click();
+  await expect(page.locator('#say-2')).toBeVisible();
+  await talk.getByRole('button', { name: '不聊了' }).click();
+  await expect(talk).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
 test('站起來、走動、摸東西、關掉說話聲音，再坐回來', async ({ page }) => {
   const problems = collectProblems(page);
   await open(page);

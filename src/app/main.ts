@@ -1,13 +1,14 @@
 import '../ui/style.css';
-import { bytesOf } from '../art/dataUrl';
 import { CARD_FONT, drawAtlas, smallSprite } from '../art/cardAtlas';
 import { ZODIAC } from '../rules/config';
 import { Home } from '../scene/home';
-import { LIVING_ROOM } from '../scene/places';
 import { Stage } from '../scene/stage';
 import { find } from '../ui/dom';
 import { closeSheet, openSheet, wireSettings, wireSheets } from '../ui/sheets';
-import audio from '../ui/assets/audio.bin?inline';
+import index from '../ui/assets/audio.json';
+import sounds from '../ui/assets/sounds.mp3';
+import voices from '../ui/assets/voices.mp3';
+import type { Shelf } from '../ui/clips';
 import { Clips } from '../ui/clips';
 import { Music } from '../ui/music';
 import { Sound } from '../ui/sound';
@@ -21,6 +22,7 @@ import { Roam } from './roam';
 import type { Settings } from './storage';
 import { load, save } from './storage';
 import { Table } from './table';
+import { Talk } from './talk';
 
 const FONT_WAIT = 4000;
 
@@ -46,6 +48,13 @@ function wireTop(controller: Controller, roam: Roam): void {
   window.addEventListener('resize', () => {
     controller.resize();
   });
+}
+
+/** 語音比較大，開始玩了才下載 */
+async function fetchAudio(shelf: Shelf): Promise<ArrayBuffer> {
+  const answer = await fetch(shelf === 'sounds' ? sounds : voices);
+  if (!answer.ok) throw new Error(`聲音下載失敗 ${answer.status}`);
+  return answer.arrayBuffer();
 }
 
 interface Heard {
@@ -86,20 +95,20 @@ function runLoop(stage: Stage, controller: Controller, roam: Roam): void {
 }
 
 async function boot(): Promise<void> {
-  const [home] = await Promise.all([Home.load(LIVING_ROOM), waitForFont()]);
+  const [home] = await Promise.all([Home.load('livingRoom'), waitForFont()]);
   const atlas = await drawAtlas(ZODIAC);
   document.documentElement.style.setProperty('--cards', `url(${smallSprite(atlas)})`);
   const canvas = find('scene') as HTMLCanvasElement;
   const stage = new Stage(canvas, atlas, home);
   const saved = load();
   const table = new Table(saved, Math.random);
-  const speaker = new Speaker(new Clips(bytesOf(audio).buffer));
+  const speaker = new Speaker(new Clips(index, fetchAudio));
   const sound = new Sound(speaker);
   const voice = new Voice(speaker);
   const music = new Music(speaker);
   const family = new Family(stage, voice);
   const controller = new Controller(table, stage, sound, family);
-  const roam = new Roam(stage, sound, family);
+  const roam = new Roam(stage, sound, family, new Talk(sound, family));
   wireSheets();
   wireSettingsTo(table, { sound, voice, music });
   wireTop(controller, roam);

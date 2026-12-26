@@ -3,7 +3,9 @@ import { find } from '../ui/dom';
 import type { Sound } from '../ui/sound';
 import { someone, speak } from './chatter';
 import type { Family } from './family';
+import type { Talk } from './talk';
 import { reactTo, VERBS } from './touches';
+import { nameOf } from './narration';
 import { thingOf } from '../scene/things';
 
 const NOTE_TIME = 2200;
@@ -21,14 +23,17 @@ export class Roam {
     private readonly stage: Stage,
     private readonly sound: Sound,
     private readonly family: Family,
+    private readonly talk: Talk,
   ) {
     find('poke').addEventListener('click', () => {
-      if (this.near) this.respond(this.stage.touch(this.near));
+      if (this.near) this.respond(this.stage.reach(this.near));
     });
   }
 
   toggle(): void {
     this.walking = !this.walking;
+    this.talk.close();
+    this.sound.make('scrape');
     document.body.classList.toggle('roaming', this.walking);
     find('look').textContent = this.walking ? '坐回位子' : '站起來';
     this.stage.setMode(this.walking ? 'walk' : 'seat');
@@ -49,20 +54,32 @@ export class Roam {
     this.frame++;
     if (!this.walking || this.frame % LOOK_EVERY !== 0) return;
     this.near = this.stage.inReach();
-    const thing = this.near === null ? null : thingOf(this.near);
+    const label = this.near === null ? null : this.verbFor(this.near);
     const poke = find('poke');
-    poke.hidden = thing === null;
-    if (thing) poke.textContent = VERBS[thing];
+    poke.hidden = label === null || !find('talk').hidden;
+    if (label) poke.textContent = label;
+  }
+
+  private verbFor(part: string): string | null {
+    const seat = this.stage.seatOf(part);
+    if (seat !== null) return `跟${nameOf(seat)}說話`;
+    const thing = thingOf(part);
+    return thing && VERBS[thing];
   }
 
   private respond(tap: Tap | null): void {
     if (!tap) return;
     this.sound.unlock();
     if (tap.thing === 'person') {
-      this.family.chat([speak(tap.seat, 'poked', Math.random)]);
+      this.talk.open(tap.seat);
+      find('poke').hidden = true;
+      if (this.walking) this.stage.face(tap.seat);
     } else if (tap.thing === 'peek') {
       this.family.tell([speak(someone(Math.random), 'peeking', Math.random)]);
+    } else if (tap.thing === 'seat') {
+      if (this.walking) this.toggle();
     } else {
+      this.talk.close();
       const { note, noise } = reactTo(tap, Math.random);
       this.sound.make(noise);
       this.show(note);

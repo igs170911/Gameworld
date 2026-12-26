@@ -5,7 +5,8 @@ import type { Atlas, Part } from './bundle';
 import { unpack } from './bundle';
 import { Actor } from './cast';
 import { hangOutlook } from './outlook';
-import type { PictureName, Place } from './places';
+import type { MapName, PictureName, Place } from './places';
+import { fetchMap } from './places';
 
 type Pictures = Readonly<Record<PictureName, THREE.Texture>>;
 
@@ -76,7 +77,8 @@ export class Home {
     hangOutlook(this.thing('outside'), pictures.night, 0);
   }
 
-  static async load(place: Place): Promise<Home> {
+  static async load(map: MapName): Promise<Home> {
+    const place = await fetchMap(map);
     const [pictures, ...models] = await Promise.all([
       loadPictures(place),
       ...place.models.map((model) => unpack(model)),

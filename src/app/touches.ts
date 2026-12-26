@@ -52,6 +52,7 @@ export const VERBS: Record<Touch['thing'], string> = {
   books: '翻書',
   pillow: '拍抱枕',
   curtain: '拉窗簾',
+  seat: '坐下來',
 };
 
 type Say = (random: Random) => Reaction;
@@ -78,6 +79,7 @@ const SIMPLE: Record<Simple, Say> = {
   books: () => ({ note: '一整套百科全書，都是灰塵', noise: 'draw' }),
   pillow: () => ({ note: '抱枕好軟', noise: 'draw' }),
   curtain: () => ({ note: '窗簾有洗衣粉的味道', noise: 'draw' }),
+  seat: () => ({ note: '坐回自己的位子', noise: 'scrape' }),
 };
 
 /** 摸了東西之後，畫面上寫什麼、發什麼聲音 */

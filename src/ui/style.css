@@ -577,3 +577,58 @@ label span {
   background: var(--gold);
   color: var(--ink);
 }
+
+#talk {
+  position: fixed;
+  z-index: 3;
+  bottom: calc(var(--bar, 170px) + 10px);
+  left: 50%;
+  width: min(400px, calc(100vw - 24px));
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgb(28 14 10 / 84%);
+  color: var(--paper);
+  transform: translateX(-50%);
+}
+
+.roaming #talk {
+  bottom: 170px;
+}
+
+#talk header {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+#talk header :first-child {
+  flex: 1;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  color: var(--ink);
+}
+
+.quiet {
+  min-height: 44px;
+  padding: 0 10px;
+  background: none;
+  color: var(--gold);
+}
+
+@media (height <= 480px) {
+  #talk {
+    right: 12px;
+    left: auto;
+    width: 320px;
+    transform: none;
+  }
+
+  .roaming #talk {
+    bottom: 16px;
+  }
+}

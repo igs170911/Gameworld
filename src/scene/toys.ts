@@ -55,7 +55,7 @@ export class Toys {
     }
     if (thing === 'orange') this.eatOrange(eye);
     else if (thing === 'window') this.fireworks.start();
-    else this.wiggle(thing, part);
+    else if (thing !== 'seat') this.wiggle(thing, part);
     return { thing };
   }
 

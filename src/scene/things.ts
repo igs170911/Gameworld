@@ -26,7 +26,8 @@ export type PlainThing =
   | 'flask'
   | 'books'
   | 'pillow'
-  | 'curtain';
+  | 'curtain'
+  | 'seat';
 
 /** 模型零件的名字 → 是哪樣東西 */
 const NAMES: Record<string, Touch['thing']> = {
@@ -75,5 +76,6 @@ const NAMES: Record<string, Touch['thing']> = {
   books: 'books',
   pillow: 'pillow',
   curtain: 'curtain',
+  seat: 'seat',
 };
 export const thingOf = (part: string): Touch['thing'] | null => NAMES[part] ?? null;

@@ -1,8 +1,9 @@
 import { countKinds, distance, setsNeeded } from '../rules/hand';
 import { playerAt } from '../rules/options';
 import type { Game, Random, Seat } from '../rules/types';
+import { pickFresh } from './fresh';
 import type { Topic } from './lines';
-import { LINES, TOPIC_OF } from './lines';
+import { BANTER, LINES, TOPIC_OF } from './lines';
 import type { Happening } from './narration';
 
 export interface Remark {
@@ -34,9 +35,20 @@ const MOODS: Record<Topic, Remark['mood']> = {
   doorway: 'surprise',
   leading: 'laugh',
   behind: 'worry',
+  chat: 'laugh',
+  tea: 'laugh',
+  gift: 'laugh',
+  greet: 'laugh',
 };
 /** 平常的牌，多常會有人開口。一直講會很吵 */
-const CHANCE = { threw: 0.22, playerThrew: 0.3, playerAte: 0.7, badDraw: 0.16, close: 0.35 };
+const CHANCE = {
+  threw: 0.32,
+  playerThrew: 0.4,
+  playerAte: 0.8,
+  badDraw: 0.22,
+  close: 0.35,
+  banter: 0.5,
+};
 const FEW_LEFT = 12;
 
 function pick<T>(list: readonly T[], random: Random): T | undefined {
@@ -45,7 +57,7 @@ function pick<T>(list: readonly T[], random: Random): T | undefined {
 
 /** 某個人針對某件事說一句話 */
 export function speak(seat: Seat, topic: Topic, random: Random): Remark {
-  const text = pick(LINES[seat - 1]?.[topic] ?? [], random) ?? '';
+  const text = pickFresh(LINES[seat - 1]?.[topic] ?? [], random);
   return { seat, text, mood: MOODS[topic] };
 }
 
@@ -105,6 +117,22 @@ export function remarksOn(
   if (what === 'draw') return afterDraw(game, seat, random);
   if (seat !== 0) return [speak(seat, TOPIC_OF[what] ?? 'eat', random)];
   return random() < CHANCE.playerAte ? [speak(someone(random), 'playerAte', random)] : [];
+}
+
+/** 家人自己鬥嘴。每一段講過就換下一段 */
+export function banter(random: Random): readonly Remark[] {
+  const opening = pickFresh(
+    BANTER.map(([first]) => first?.text ?? ''),
+    random,
+  );
+  const scene = BANTER.find(([first]) => first?.text === opening) ?? [];
+  return scene.map(({ seat, text }, i) => ({ seat, text, mood: i === 0 ? 'calm' : 'laugh' }));
+}
+
+/** 你想太久：催一下，或是他們自己聊起來 */
+export function whileWaiting(random: Random): readonly Remark[] {
+  if (random() < CHANCE.banter) return banter(random);
+  return [speak(someone(random), 'waiting', random)];
 }
 
 /** 新的一局開始前，聊一下目前輸贏 */

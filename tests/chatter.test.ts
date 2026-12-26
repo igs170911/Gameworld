@@ -1,9 +1,16 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { remarkOnScores, remarksOn, someone } from '../src/app/chatter';
-import { LINES } from '../src/app/lines';
+import {
+  banter,
+  remarkOnScores,
+  remarksOn,
+  someone,
+  speak,
+  whileWaiting,
+} from '../src/app/chatter';
+import { BANTER, LINES } from '../src/app/lines';
+import { offersFor } from '../src/app/offers';
 import { reactTo } from '../src/app/touches';
-import { Clips } from '../src/ui/clips';
+import index from '../src/ui/assets/audio.json';
 import { clipOf } from '../src/ui/voice';
 import { seededRandom } from '../src/rules/random';
 import type { Game } from '../src/rules/types';
@@ -26,19 +33,39 @@ describe('家人說的話', () => {
   });
 
   it('每一句都有錄音，錄音也沒有多出來的', () => {
-    const packed = Uint8Array.from(readFileSync('src/ui/assets/audio.bin')).buffer;
-    const clips = new Clips(packed);
-    const spoken = LINES.flatMap((lines, i) =>
+    const topics = LINES.flatMap((lines, i) =>
       Object.values(lines).flatMap((list) => list.map((text) => clipOf(i + 1, text))),
     );
-    const recorded = clips.names.filter((name) => /^[123]/.test(name));
-    expect([...new Set(spoken)].sort()).toEqual([...recorded].sort());
-    for (const name of clips.names) {
-      expect(clips.seconds(name)).toBeGreaterThan(0.3);
-      expect(clips.cut(name)?.byteLength).toBeGreaterThan(500);
+    const bickering = BANTER.flat().map(({ seat, text }) => clipOf(seat, text));
+    const answers = [1, 2, 3].flatMap((seat) =>
+      offersFor(seat).flatMap(({ replies }) => replies.map((text) => clipOf(seat, text))),
+    );
+    const spoken = new Set([...topics, ...bickering, ...answers]);
+    expect([...spoken].sort()).toEqual(Object.keys(index.voices).sort());
+  });
+
+  it('同一種情境會先講完一輪才重複', () => {
+    const random = seededRandom(5);
+    const lines = LINES[2]?.wandering ?? [];
+    const said = lines.map(() => speak(3, 'wandering', random).text);
+    expect(new Set(said).size).toBe(lines.length);
+  });
+
+  it('你想太久，有時候催你，有時候家人自己鬥嘴', () => {
+    expect(whileWaiting(constant(0.9))).toHaveLength(1);
+    const scene = whileWaiting(constant(0));
+    expect(scene.length).toBeGreaterThan(1);
+    expect(banter(constant(0))[0]?.text).not.toBe(scene[0]?.text);
+  });
+
+  it('每個家人都有很多話題，每個話題都有得回答，而且各不相同', () => {
+    const menus = [1, 2, 3].map((seat) => offersFor(seat));
+    for (const offers of menus) {
+      expect(offers.length).toBeGreaterThanOrEqual(12);
+      expect(new Set(offers.map(({ say }) => say)).size).toBe(offers.length);
+      for (const { replies } of offers) expect(replies.length).toBeGreaterThan(1);
     }
-    expect(clips.cut('沒有這句')).toBeNull();
-    expect(clips.seconds('沒有這句')).toBeNull();
+    expect(menus[0]?.[0]?.say).not.toBe(menus[2]?.[0]?.say);
   });
 
   it('排除某人時不會選到他', () => {

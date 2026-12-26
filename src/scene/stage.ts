@@ -5,6 +5,7 @@ import { Atmosphere } from './atmosphere';
 import { CameraRig } from './cameraRig';
 import { CardField } from './cardField';
 import type { Mood } from './cast';
+import { nearestPerson } from './nearby';
 import { Confetti } from './celebration';
 import type { HandArea } from './handLayout';
 import { HandView } from './handView';
@@ -135,10 +136,19 @@ export class Stage {
     if (card !== null) return this.secrets.has(card) ? { thing: 'peek' } : null;
     if (!solid) return null;
     const { name } = solid.object;
-    const actor = this.home.actors.find((a) => a.name === name);
-    if (actor) return { thing: 'person', seat: actor.seat };
     if (name === 'floor' && walking) this.rig.walker.walkTo(solid.point);
-    return this.touch(name);
+    return this.reach(name);
+  }
+
+  /** 這個零件是哪個家人；不是人就是 null */
+  seatOf(part: string): Seat | null {
+    return this.home.actors.find((actor) => actor.name === part)?.seat ?? null;
+  }
+
+  /** 碰到某個零件：人就找他說話，東西就摸一下 */
+  reach(part: string): Tap | null {
+    const seat = this.seatOf(part);
+    return seat === null ? this.touch(part) : { thing: 'person', seat };
   }
 
   /** 視線最先碰到的牌；被別的東西擋住就不算 */
@@ -149,19 +159,27 @@ export class Stage {
   }
 
   /** 摸某個零件 */
-  touch(part: string): Touch | null {
+  private touch(part: string): Touch | null {
     const touched = this.toys.touch(part, this.rig.camera.position);
     if (touched?.thing === 'sofa') this.rig.restOnSofa();
     return touched;
   }
 
-  /** 正前方、手摸得到的東西，給走路時的按鈕用 */
+  /** 跟這個人說話時看著他；坐著打牌就不轉頭 */
+  face(seat: Seat): void {
+    const actor = this.home.actors.find((a) => a.seat === seat);
+    if (actor) this.rig.face(actor.neck.x, actor.neck.y, actor.neck.z);
+  }
+
+  /** 手摸得到的東西：先看正前方，再看旁邊有沒有人。給走路時的按鈕用 */
   inReach(): string | null {
     this.ray.setFromCamera(new THREE.Vector2(0, -0.1), this.rig.camera);
     const solid = this.home.hit(this.ray);
-    if (!solid || solid.distance > REACH) return null;
-    const { name } = solid.object;
-    return thingOf(name) ? name : null;
+    const { name } = solid?.object ?? {};
+    const near = name !== undefined && (solid?.distance ?? Infinity) < REACH;
+    if (near && (thingOf(name) || this.seatOf(name) !== null)) return name;
+    const { x, z } = this.rig.walker.at;
+    return nearestPerson(this.home.actors, { x, z, yaw: this.rig.camera.rotation.y });
   }
 
   render(milliseconds: number): void {
