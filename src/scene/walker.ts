@@ -7,7 +7,7 @@ const SPEED = 11;
 const BODY = 1.6;
 const ROOM = { left: -17.5, right: 17.5, back: -17.5, front: 22 } as const;
 
-/** 走路會撞到的東西：桌子、三個人、電視櫃、電扇 [x, z, 半徑] */
+/** 走路會撞到的東西：桌子、三個人、電視櫃、電扇、盆栽、椅子 [x, z, 半徑] */
 const ROUND = [
   [0, 0, 5.4],
   [6.3, -5, 2.6],
@@ -15,9 +15,21 @@ const ROUND = [
   [-6.3, -5, 2.6],
   [12.6, -14.2, 4.4],
   [-10.5, -13, 1.6],
+  [-14.4, -14.6, 1.6],
+  [-15, 8.2, 2],
+  [14.2, 17.8, 2.4],
+  [14, 11, 2.6],
 ] as const;
-/** 沙發：離中心多遠算撞到 */
-const SOFA = { x: -14.5, z: -1.5, halfX: 2.6, halfZ: 7.5 } as const;
+interface Block {
+  readonly x: number;
+  readonly z: number;
+  /** 離中心多遠算撞到 */
+  readonly halfX: number;
+  readonly halfZ: number;
+}
+const SOFA: Block = { x: -14.5, z: -1.5, halfX: 2.6, halfZ: 7.5 };
+const ALTAR: Block = { x: 14.2, z: -0.5, halfX: 2.5, halfZ: 6.8 };
+const SHELF: Block = { x: -8.5, z: 20, halfX: 5, halfZ: 1.9 };
 
 export interface Spot {
   readonly x: number;
@@ -26,9 +38,10 @@ export interface Spot {
 
 const clamp = (n: number, low: number, high: number): number => Math.min(high, Math.max(low, n));
 
-function pushFromSofa({ x, z }: Spot): Spot {
-  const [dx, dz] = [x - SOFA.x, z - SOFA.z];
-  const [overX, overZ] = [SOFA.halfX + BODY - Math.abs(dx), SOFA.halfZ + BODY - Math.abs(dz)];
+function pushFrom(block: Block, { x, z }: Spot): Spot {
+  const [dx, dz] = [x - block.x, z - block.z];
+  const overX = block.halfX + BODY - Math.abs(dx);
+  const overZ = block.halfZ + BODY - Math.abs(dz);
   if (overX <= 0 || overZ <= 0) return { x, z };
   return overX < overZ
     ? { x: x + overX * (dx < 0 ? -1 : 1), z }
@@ -37,7 +50,7 @@ function pushFromSofa({ x, z }: Spot): Spot {
 
 /** 把位置推到不會穿牆、穿桌子的地方 */
 export function keepClear(spot: Spot): Spot {
-  let { x, z } = pushFromSofa(spot);
+  let { x, z } = [SOFA, ALTAR, SHELF].reduce((at, block) => pushFrom(block, at), spot);
   for (const [cx, cz, radius] of ROUND) {
     const distance = Math.hypot(x - cx, z - cz);
     const push = radius + BODY - distance;

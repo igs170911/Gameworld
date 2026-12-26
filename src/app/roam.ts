@@ -4,7 +4,7 @@ import type { Sound } from '../ui/sound';
 import { someone, speak } from './chatter';
 import type { Family } from './family';
 import { reactTo, VERBS } from './touches';
-import { thingOf } from '../scene/toys';
+import { thingOf } from '../scene/things';
 
 const NOTE_TIME = 2200;
 const LOOK_EVERY = 12;
@@ -66,6 +66,9 @@ export class Roam {
       const { note, noise } = reactTo(tap, Math.random);
       this.sound.make(noise);
       this.show(note);
+      if (tap.thing === 'door') this.sound.hearOutside(tap.on);
+      if (tap.thing === 'door' && tap.on)
+        this.family.tell([speak(someone(Math.random), 'doorway', Math.random)]);
     }
   }
 

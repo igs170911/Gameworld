@@ -38,6 +38,7 @@ export class Controller {
     this.stage.sync(this.table.game, true);
     this.refresh();
     this.schedule(DEAL_TIME);
+    this.sound.deal();
     const remark = remarkOnScores(this.table.scores, Math.random);
     if (remark) this.family.chat([remark]);
   }

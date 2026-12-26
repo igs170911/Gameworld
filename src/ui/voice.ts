@@ -1,57 +1,32 @@
-interface Tone {
-  readonly pitch: number;
-  readonly rate: number;
-  /** 手機裡有好幾個聲音時，優先挑名字像這樣的 */
-  readonly prefer: RegExp;
-}
+import type { Speaker } from './speaker';
 
-/** 依座位：阿舅低、阿嬤慢、表妹高 */
-const TONES: Readonly<Record<number, Tone>> = {
-  1: { pitch: 0.55, rate: 1.02, prefer: /yunjhe|yun-jhe|zhiwei|male(?!.*female)|男/i },
-  2: { pitch: 0.8, rate: 0.82, prefer: /hsiaoyu|yating|meijia|mei-jia/i },
-  3: { pitch: 1.45, rate: 1.12, prefer: /hsiaochen|hanhan|meijia|mei-jia/i },
-};
-/** 沒有聲音時，嘴巴一個字動多久（秒） */
+/** 沒有錄音的句子，嘴巴一個字動多久（秒） */
 const PER_WORD = 0.2;
+const VOLUME = 1;
 
-/** 用手機內建的語音把話唸出來，所以不用下載音檔。沒有中文語音就只有泡泡 */
+/** 目錄裡的名字：座位加上那句話 */
+export const clipOf = (seat: number, text: string): string => `${seat}${text}`;
+
+/** 家人說話。每句都是先做好的錄音，不管哪支手機聽起來都一樣 */
 export class Voice {
   enabled = true;
-  private readonly engine = 'speechSynthesis' in window ? window.speechSynthesis : null;
+  private current: { stop(): void } | null = null;
 
-  /** iPhone 規定第一次出聲要在使用者點擊的當下 */
-  unlock(): void {
-    this.engine?.speak(new SpeechSynthesisUtterance(''));
-  }
+  constructor(private readonly speaker: Speaker) {}
 
   hush(): void {
-    this.engine?.cancel();
+    this.current?.stop();
+    this.current = null;
   }
 
-  /** 說一句話；回傳大概會講幾秒，讓嘴巴跟著動 */
+  /** 說一句話；回傳會講幾秒，讓嘴巴跟著動 */
   say(seat: number, text: string): number {
-    const tone = TONES[seat];
-    const voice = tone && this.choose(tone);
-    if (this.enabled && this.engine && voice) {
-      const speech = new SpeechSynthesisUtterance(text);
-      speech.voice = voice;
-      speech.lang = voice.lang;
-      speech.pitch = tone.pitch;
-      speech.rate = tone.rate;
-      this.engine.speak(speech);
-    }
+    this.hush();
+    if (this.enabled) this.current = this.speaker.play(clipOf(seat, text), VOLUME);
     return this.lengthOf(seat, text);
   }
 
-  /** 這句話大概會講幾秒 */
   lengthOf(seat: number, text: string): number {
-    return (text.length * PER_WORD) / (TONES[seat]?.rate ?? 1);
-  }
-
-  private choose(tone: Tone): SpeechSynthesisVoice | undefined {
-    const voices = this.engine?.getVoices() ?? [];
-    const taiwan = voices.filter((voice) => /^zh[-_](TW|Hant)/i.test(voice.lang));
-    const chinese = taiwan.length > 0 ? taiwan : voices.filter((v) => v.lang.startsWith('zh'));
-    return chinese.find((voice) => tone.prefer.test(voice.name)) ?? chinese[0];
+    return this.speaker.seconds(clipOf(seat, text)) ?? text.length * PER_WORD;
   }
 }

@@ -4,7 +4,6 @@ import type { Game, Random, Seat } from '../rules/types';
 import type { Topic } from './lines';
 import { LINES, TOPIC_OF } from './lines';
 import type { Happening } from './narration';
-import { zodiacOf } from './narration';
 
 export interface Remark {
   readonly seat: Seat;
@@ -32,6 +31,7 @@ const MOODS: Record<Topic, Remark['mood']> = {
   wandering: 'surprise',
   peeking: 'surprise',
   poked: 'surprise',
+  doorway: 'surprise',
   leading: 'laugh',
   behind: 'worry',
 };
@@ -43,16 +43,10 @@ function pick<T>(list: readonly T[], random: Random): T | undefined {
   return list[Math.floor(random() * list.length)];
 }
 
-/** 某個人針對某件事說一句話；card 是相關的牌 */
-export function speak(
-  seat: Seat,
-  topic: Topic,
-  random: Random,
-  card: number | null = null,
-): Remark {
+/** 某個人針對某件事說一句話 */
+export function speak(seat: Seat, topic: Topic, random: Random): Remark {
   const text = pick(LINES[seat - 1]?.[topic] ?? [], random) ?? '';
-  const named = text.replace('{牌}', card === null ? '這張' : zodiacOf(card));
-  return { seat, text: named, mood: MOODS[topic] };
+  return { seat, text, mood: MOODS[topic] };
 }
 
 /** 隨便一個家人；可以排除某人 */
@@ -80,13 +74,12 @@ function afterRound(game: Game, random: Random): Remark[] {
 
 function afterDiscard(game: Game, seat: Seat, random: Random): Remark[] {
   if (game.phase.name !== 'claim') return [];
-  const { card } = game.phase.discard;
   const chance = random();
   if (seat === 0) {
-    return chance < CHANCE.playerThrew ? [speak(someone(random), 'playerThrew', random, card)] : [];
+    return chance < CHANCE.playerThrew ? [speak(someone(random), 'playerThrew', random)] : [];
   }
   if (chance < CHANCE.close && isClose(game, seat)) return [speak(seat, 'nearlyThere', random)];
-  return chance < CHANCE.threw ? [speak(seat, 'threw', random, card)] : [];
+  return chance < CHANCE.threw ? [speak(seat, 'threw', random)] : [];
 }
 
 function afterDraw(game: Game, seat: Seat, random: Random): Remark[] {
@@ -110,10 +103,7 @@ export function remarksOn(
   if (what === 'win' || what === 'drawn-game') return afterRound(game, random);
   if (what === 'discard') return afterDiscard(game, seat, random);
   if (what === 'draw') return afterDraw(game, seat, random);
-  if (seat !== 0) {
-    const card = playerAt(game, seat).melds.at(-1)?.cards[0] ?? null;
-    return [speak(seat, TOPIC_OF[what] ?? 'eat', random, card)];
-  }
+  if (seat !== 0) return [speak(seat, TOPIC_OF[what] ?? 'eat', random)];
   return random() < CHANCE.playerAte ? [speak(someone(random), 'playerAte', random)] : [];
 }
 

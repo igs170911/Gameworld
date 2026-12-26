@@ -1,31 +1,13 @@
 import * as THREE from 'three';
-import envUrl from './assets/env.webp';
-import eyesUrl from './assets/eyes.webp';
-import floorUrl from './assets/floor.webp';
-import furnitureUrl from './assets/furniture.webp';
-import peopleUrl from './assets/people.webp';
-import shellUrl from './assets/shell.webp';
-import tableUrl from './assets/table.webp';
-import tileUrl from './assets/tile.webp';
-import peopleModel from './assets/people.bin?inline';
-import roomModel from './assets/room.bin?inline';
+import type { Look } from './baked';
 import { bakedMaterial } from './baked';
 import type { Atlas, Part } from './bundle';
 import { unpack } from './bundle';
 import { Actor } from './cast';
+import { hangOutlook } from './outlook';
+import type { PictureName, Place } from './places';
 
-const PICTURES = {
-  env: envUrl,
-  eyes: eyesUrl,
-  floor: floorUrl,
-  furniture: furnitureUrl,
-  people: peopleUrl,
-  shell: shellUrl,
-  table: tableUrl,
-  tile: tileUrl,
-} as const;
-type PictureName = keyof typeof PICTURES;
-type Pictures = Record<PictureName, THREE.Texture>;
+type Pictures = Readonly<Record<PictureName, THREE.Texture>>;
 
 /** 三個人：座位、臉朝向的角度（面向玩家是 0） */
 const CAST = {
@@ -36,18 +18,27 @@ const CAST = {
 type Who = keyof typeof CAST;
 const isWho = (name: string): name is Who => name in CAST;
 
-async function loadPictures(): Promise<Pictures> {
+async function loadPictures(place: Place): Promise<Pictures> {
   const loader = new THREE.TextureLoader();
-  const names = Object.keys(PICTURES) as PictureName[];
-  const loaded = await Promise.all(names.map((name) => loader.loadAsync(PICTURES[name])));
+  const names = Object.keys(place.pictures) as PictureName[];
+  const loaded = await Promise.all(names.map((name) => loader.loadAsync(place.pictures[name])));
   const pictures = Object.fromEntries(names.map((name, i) => [name, loaded[i]])) as Pictures;
   for (const texture of loaded) {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
   }
-  pictures.tile.wrapS = pictures.tile.wrapT = THREE.RepeatWrapping;
+  for (const texture of [pictures.tile, pictures.grain])
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  pictures.grain.colorSpace = THREE.NoColorSpace;
   pictures.env.mapping = THREE.EquirectangularReflectionMapping;
   return pictures;
+}
+
+/** 哪張圖集要疊什麼：地板鋪磨石子，牆面走近時補細紋，頭髮和葉子有鏤空 */
+function extrasOf(atlas: Atlas, pictures: Pictures): Partial<Look> {
+  if (atlas === 'floor') return { tile: pictures.tile };
+  if (atlas === 'shell') return { grain: pictures.grain };
+  return atlas === 'hair' || atlas === 'leaf' ? { cutout: atlas } : {};
 }
 
 /** 表情和轉頭的數字，兩個零件（身體、頭髮）共用同一份 */
@@ -76,17 +67,26 @@ export class Home {
   private readonly things = new Map<string, THREE.Mesh>();
   private readonly skins: Skin[] = [];
 
-  private constructor(parts: readonly Part[], pictures: Pictures) {
+  private constructor(
+    parts: readonly Part[],
+    private readonly pictures: Pictures,
+  ) {
     for (const part of parts) this.add(part, pictures);
+    hangOutlook(this.thing('alley'), pictures.market, Math.PI);
+    hangOutlook(this.thing('outside'), pictures.night, 0);
   }
 
-  static async load(): Promise<Home> {
-    const [room, people, pictures] = await Promise.all([
-      unpack(roomModel),
-      unpack(peopleModel),
-      loadPictures(),
+  static async load(place: Place): Promise<Home> {
+    const [pictures, ...models] = await Promise.all([
+      loadPictures(place),
+      ...place.models.map((model) => unpack(model)),
     ]);
-    return new Home([...room, ...people], pictures);
+    return new Home(models.flat(), pictures);
+  }
+
+  /** 還沒貼到模型上的原圖，給電視用 */
+  picture(name: PictureName): CanvasImageSource {
+    return this.pictures[name].image as HTMLImageElement;
   }
 
   thing(name: string): THREE.Mesh {
@@ -113,9 +113,14 @@ export class Home {
     const { name, atlas, geometry, veil } = part;
     const surroundings = pictures.env;
     const picture = pictures[atlas satisfies Atlas];
-    const tile = atlas === 'floor' ? { tile: pictures.tile } : {};
     const person = isWho(name) ? { person: this.dress(name, part) } : {};
-    const material = bakedMaterial({ picture, surroundings, veil, ...tile, ...person });
+    const material = bakedMaterial({
+      picture,
+      surroundings,
+      veil,
+      ...extrasOf(atlas, pictures),
+      ...person,
+    });
     // 原點移到零件中心，轉動和縮放才會以自己為中心
     geometry.computeBoundingBox();
     const middle = isWho(name)
@@ -125,8 +130,15 @@ export class Home {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.copy(middle);
     mesh.name = name;
+    const pot = atlas === 'leaf' ? this.things.get(name) : undefined;
+    if (pot) {
+      // 葉子長在花盆上，跟著一起晃
+      mesh.position.sub(pot.position);
+      pot.add(mesh);
+      return;
+    }
     this.group.add(mesh);
-    if (!veil) this.things.set(name, mesh);
+    if (!veil && atlas !== 'hair') this.things.set(name, mesh);
   }
 
   private dress(name: Who, part: Part): Record<string, THREE.IUniform> {

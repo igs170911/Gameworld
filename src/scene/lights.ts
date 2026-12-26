@@ -3,18 +3,18 @@ import { TABLE_RADIUS } from './layout';
 
 /** 房間的光影已經畫在貼圖上，這些燈只照紙牌和金幣 */
 export function addLights(scene: THREE.Scene): THREE.Light {
-  const lamp = new THREE.SpotLight('#ffe3bd', 620, 60, 0.5, 0.5);
-  // 跟算光影時的主燈同一個位置，影子方向才會一致
-  lamp.position.set(3.8, 17.2, 2.5);
-  lamp.target.position.set(0, 0, -1);
+  const lamp = new THREE.SpotLight('#ffd6a6', 330, 60, 1.15, 0.6);
+  // 跟算光影時的吊燈同一個位置，影子方向才會一致
+  lamp.position.set(0, 11, -0.2);
+  lamp.target.position.set(0, 0, -0.2);
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(2048, 2048);
   lamp.shadow.bias = -0.0004;
   lamp.shadow.normalBias = 0.03;
-  lamp.shadow.radius = 5;
-  lamp.shadow.camera.near = 6;
-  lamp.shadow.camera.far = 40;
-  scene.add(lamp, lamp.target, new THREE.HemisphereLight('#ffeed6', '#8a3a28', 1.5));
+  lamp.shadow.radius = 4;
+  lamp.shadow.camera.near = 3;
+  lamp.shadow.camera.far = 24;
+  scene.add(lamp, lamp.target, new THREE.HemisphereLight('#ffe2bd', '#7a2c20', 1.1));
   scene.add(shadowCatcher());
   return lamp;
 }

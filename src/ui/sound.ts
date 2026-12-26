@@ -1,3 +1,5 @@
+import type { Speaker } from './speaker';
+
 interface Note {
   readonly pitch: number;
   readonly at: number;
@@ -6,20 +8,45 @@ interface Note {
 
 const WIN_TUNE = [523, 659, 784, 1047, 784, 1047, 1319];
 
-/** 全部用合成音，不用下載音檔。要等使用者點過畫面才能出聲 */
+const RECORDED = ['slap', 'shuffle', 'crunch', 'pour', 'click', 'creak', 'crackers'] as const;
+type Recorded = (typeof RECORDED)[number];
+export type Noise = 'slap' | 'draw' | 'crunch' | 'pour' | 'click' | 'ring' | 'boom' | 'door';
+
+/** 音效：拍牌、倒茶這些用錄好的，提示音用合成的 */
 export class Sound {
-  enabled = true;
-  private context: AudioContext | null = null;
+  private on = true;
+  private outside: { stop(): void } | null = null;
+
+  constructor(private readonly speaker: Speaker) {}
 
   unlock(): void {
-    this.context ??= new AudioContext();
-    if (this.context.state === 'suspended') void this.context.resume();
+    this.speaker.unlock();
+    this.speaker.prepare(RECORDED);
+  }
+
+  get enabled(): boolean {
+    return this.on;
+  }
+
+  set enabled(on: boolean) {
+    this.on = on;
+    if (!on) this.hearOutside(false);
+  }
+
+  /** 門開著就聽得到外面的夜市 */
+  hearOutside(open: boolean): void {
+    this.outside?.stop();
+    this.outside = open && this.on ? this.speaker.play('market', 0.5, true) : null;
+  }
+
+  /** 洗牌、發牌 */
+  deal(): void {
+    this.record('shuffle', 1);
   }
 
   /** 紙牌拍在桌上 */
   slap(): void {
-    this.noise(0, 0.07, 1400, 0.5);
-    this.tones([{ pitch: 130, at: 0, length: 0.08 }], 0.16);
+    this.record('slap', 0.9);
   }
 
   draw(): void {
@@ -35,12 +62,11 @@ export class Sound {
   }
 
   /** 摸家裡東西的小聲音 */
-  make(noise: 'slap' | 'draw' | 'crunch' | 'pour' | 'click' | 'ring' | 'boom'): void {
-    if (noise === 'slap') this.slap();
+  make(noise: Noise): void {
+    if (noise === 'slap' || noise === 'crunch' || noise === 'click') this.record(noise, 0.9);
+    else if (noise === 'pour') this.record(noise, 1);
     else if (noise === 'draw') this.draw();
-    else if (noise === 'crunch') for (const at of [0, 0.09, 0.2]) this.noise(at, 0.05, 2600, 0.5);
-    else if (noise === 'pour') for (let i = 0; i < 9; i++) this.pour(i);
-    else if (noise === 'click') this.noise(0, 0.03, 2000, 0.6);
+    else if (noise === 'door') this.record('creak', 0.8);
     else if (noise === 'boom') for (const at of [0.1, 1.7, 3.3]) this.noise(at, 0.7, 180, 0.7);
     else
       this.tones([
@@ -52,19 +78,19 @@ export class Sound {
   /** 旋律加一串鞭炮 */
   win(): void {
     this.tones(WIN_TUNE.map((pitch, i) => ({ pitch, at: i * 0.13, length: 0.32 })));
-    for (let i = 0; i < 26; i++) this.noise(0.3 + i * 0.07, 0.05, 900 + (i % 5) * 500, 0.35);
+    this.record('crackers', 0.6);
   }
 
   lose(): void {
     this.tones([392, 349, 294].map((pitch, i) => ({ pitch, at: i * 0.2, length: 0.34 })));
   }
 
-  private pour(i: number): void {
-    this.noise(0.3 + i * 0.09, 0.12, 700 + (i % 3) * 260, 0.22);
+  private record(name: Recorded, volume: number): void {
+    if (this.enabled) this.speaker.play(name, volume);
   }
 
   private tones(notes: readonly Note[], volume = 0.11): void {
-    const { context } = this;
+    const { context } = this.speaker;
     if (!context || !this.enabled) return;
     for (const { pitch, at, length } of notes) {
       const start = context.currentTime + at;
@@ -78,7 +104,7 @@ export class Sound {
   }
 
   private noise(at: number, length: number, pitch: number, volume: number): void {
-    const { context } = this;
+    const { context } = this.speaker;
     if (!context || !this.enabled) return;
     const start = context.currentTime + at;
     const buffer = context.createBuffer(1, context.sampleRate * length, context.sampleRate);

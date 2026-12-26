@@ -13,20 +13,17 @@ function words(g: Pen, text: string, y: number, size: number): void {
   g.fillText(text, SIZE.width / 2, y);
 }
 
-function festival(g: Pen, time: number): void {
+/** 除夕特別節目：舞台畫面慢慢推近，加上字幕和掃描線 */
+function festival(g: Pen, time: number, show: CanvasImageSource): void {
+  const zoom = 1.06 + Math.sin(time * 0.35) * 0.05;
+  const [w, h] = [SIZE.width * zoom, SIZE.height * zoom];
+  g.drawImage(show, (SIZE.width - w) / 2 + Math.sin(time * 0.5) * 5, (SIZE.height - h) / 2, w, h);
+  g.fillStyle = 'rgb(0 0 0 / 16%)';
+  for (let y = 0; y < SIZE.height; y += 4) g.fillRect(0, y, SIZE.width, 1.5);
   g.fillStyle = RED;
-  g.fillRect(0, 0, SIZE.width, SIZE.height);
-  g.fillStyle = 'rgb(255 190 80 / 35%)';
-  for (let i = 0; i < 14; i++) {
-    const y = SIZE.height - ((time * 26 + i * 53) % (SIZE.height + 60));
-    g.beginPath();
-    g.arc((i * 97) % SIZE.width, y, 12 + (i % 4) * 7, 0, Math.PI * 2);
-    g.fill();
-  }
+  g.fillRect(0, 226, SIZE.width, 44);
   g.fillStyle = GOLD_INK;
-  words(g, '恭賀新禧', 150 + Math.sin(time * 2) * 5, 78);
-  g.fillStyle = WHITE;
-  words(g, '新春特別節目', 210, 34);
+  words(g, '恭賀新禧　新春特別節目', 259, 28);
 }
 
 /** 布幕前兩個人影對唱 */
@@ -79,7 +76,7 @@ function snow(g: Pen): void {
   g.putImageData(image, 0, 0);
 }
 
-const DRAW: Record<Channel, (g: Pen, time: number) => void> = {
+const DRAW: Record<Channel, (g: Pen, time: number, show: CanvasImageSource) => void> = {
   新春特別節目: festival,
   歌仔戲: opera,
   新聞快報: news,
@@ -97,7 +94,10 @@ export class Television {
   private readonly pen: Pen;
   private readonly texture: THREE.CanvasTexture;
 
-  constructor(screen: THREE.Mesh) {
+  constructor(
+    screen: THREE.Mesh,
+    private readonly show: CanvasImageSource,
+  ) {
     const canvas = document.createElement('canvas');
     canvas.width = SIZE.width;
     canvas.height = SIZE.height;
@@ -121,7 +121,7 @@ export class Television {
     if (this.wait > 0) return;
     // 電視不用每格都畫，省手機的電
     this.wait = 0.09;
-    DRAW[this.current](this.pen, time);
+    DRAW[this.current](this.pen, time, this.show);
     this.texture.needsUpdate = true;
   }
 

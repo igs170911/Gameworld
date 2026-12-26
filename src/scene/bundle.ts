@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bytesOf } from '../art/dataUrl';
 
 /** 一個零件的描述；數字欄位是資料在檔案裡的位置。格式由 render/export.py 產生 */
 interface Entry {
@@ -14,12 +15,14 @@ interface Entry {
   readonly u: number;
   readonly g: number;
   readonly i: number;
+  /** 頂點顏色：頭髮和葉子的光影 */
+  readonly c?: number;
   readonly m?: number;
   readonly h?: number;
   readonly moods?: readonly number[];
   readonly neck?: readonly number[];
 }
-export type Atlas = 'shell' | 'floor' | 'furniture' | 'table' | 'people' | 'eyes';
+export type Atlas = 'shell' | 'floor' | 'furniture' | 'table' | 'people' | 'eyes' | 'hair' | 'leaf';
 
 export interface Part {
   readonly name: string;
@@ -33,9 +36,9 @@ export interface Part {
 }
 
 async function inflate(dataUrl: string): Promise<ArrayBuffer> {
-  const text = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
-  const packed = Uint8Array.from(text, (char) => char.charCodeAt(0));
-  const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const stream = new Blob([bytesOf(dataUrl)])
+    .stream()
+    .pipeThrough(new DecompressionStream('deflate-raw'));
   return new Response(stream).arrayBuffer();
 }
 
@@ -100,6 +103,15 @@ function toPart(entry: Entry, body: ArrayBuffer): Part {
   geometry.setAttribute('shine', new THREE.BufferAttribute(shine, 4, true));
   const index = indices(new Uint8Array(body, entry.i, entry.index * 3), entry.index);
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  if (entry.c !== undefined) {
+    const glow = weave(
+      new Uint8Array(body, entry.c, count * 3),
+      new Uint8Array(count * 4),
+      count,
+      4,
+    );
+    geometry.setAttribute('glow', new THREE.BufferAttribute(glow, 4, true));
+  }
   addMoods(geometry, entry, body);
   return { name, veil, atlas, geometry, moods, neck };
 }

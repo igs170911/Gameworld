@@ -31,12 +31,25 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 
 - `src/scene/assets/*.bin`：模型（壓縮過），由 `src/scene/bundle.ts` 讀取。人物另外帶五種表情的位移。
 - `src/scene/assets/*.webp`：算好光影的貼圖。
-- `src/scene/toys.ts`：每樣能摸的東西；加新的東西要在這裡和 `src/app/touches.ts` 各加一筆。
-- `src/app/lines.ts`：家人的台詞，直接改字就好。說話聲音用手機內建語音，沒有音檔。
+- 頭髮和葉子是一片片透明貼圖，光影記在頂點上（`hair.webp`、`leaf.webp`）。
+- `src/scene/atmosphere.ts`：燈暈、光束、飄在空中的灰塵。
+- `src/scene/things.ts`：每樣能摸的東西叫什麼名字；`toys.ts` 決定怎麼動，`src/app/touches.ts` 決定寫什麼字、發什麼聲音。
+- `src/ui/assets/audio.bin`：語音、音效和音樂接在一起，前面是目錄（`src/ui/clips.ts`）。
+- `src/app/lines.ts`：家人的台詞。每句都有錄音，改了字要重錄，測試會檢查有沒有漏。
+
+## 加一個新地方
+
+客廳的門可以打開，門外以後會接新的場景。每個地方是一份 `Place`（`src/scene/places.ts`），列出要用的模型和貼圖，再交給 `Home.load`。用 `import()` 載入新的那一份，就會走到門口才下載。
 
 別人的手牌正面用跟牌面無關的亂數色塊蓋住，走到背後也猜不出來。
 
-素材：人物、衣服、頭髮、眼鏡來自 [MakeHuman 社群素材](https://github.com/makehumancommunity)（CC0）；圖裡的春聯和月曆字型是 [霞鶩文楷 TC](https://github.com/lxgw/LxgwWenKaiTC)（OFL）。其他都是自己做的。
+素材：
+
+- 人物、衣服、眼鏡：[MakeHuman 社群素材](https://github.com/makehumancommunity)（CC0）。
+- 木頭、牆面、布料的材質，還有電視、沙發、花瓶等家具：[Poly Haven](https://polyhaven.com)（CC0）。
+- 春聯和月曆的字：[霞鶩文楷 TC](https://github.com/lxgw/LxgwWenKaiTC)（OFL）。
+- 老照片、窗外夜景、電視畫面是 AI 產的圖（Z-Image），照片裡的人都不存在。
+- 說話聲（Qwen3-TTS）、音樂（ACE-Step）、音效（MOSS-SoundEffect）也是 AI 產的，聲音只用文字描述，沒有模仿任何真人。
 
 ## 檢查標準
 

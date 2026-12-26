@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { remarkOnScores, remarksOn, someone, speak } from '../src/app/chatter';
+import { remarkOnScores, remarksOn, someone } from '../src/app/chatter';
 import { LINES } from '../src/app/lines';
 import { reactTo } from '../src/app/touches';
+import { Clips } from '../src/ui/clips';
+import { clipOf } from '../src/ui/voice';
 import { seededRandom } from '../src/rules/random';
 import type { Game } from '../src/rules/types';
 import { cards, constant, eaten, table, thrown } from './helpers';
@@ -22,10 +25,20 @@ describe('家人說的話', () => {
     }
   });
 
-  it('提到的牌會換成生肖', () => {
-    const { text } = speak(1, 'threw', constant(0), cards('虎')[0]);
-    expect(text).toBe('虎給你們啦');
-    expect(speak(1, 'eat', constant(0.99)).text).toBe('等這張等很久了');
+  it('每一句都有錄音，錄音也沒有多出來的', () => {
+    const packed = Uint8Array.from(readFileSync('src/ui/assets/audio.bin')).buffer;
+    const clips = new Clips(packed);
+    const spoken = LINES.flatMap((lines, i) =>
+      Object.values(lines).flatMap((list) => list.map((text) => clipOf(i + 1, text))),
+    );
+    const recorded = clips.names.filter((name) => /^[123]/.test(name));
+    expect([...new Set(spoken)].sort()).toEqual([...recorded].sort());
+    for (const name of clips.names) {
+      expect(clips.seconds(name)).toBeGreaterThan(0.3);
+      expect(clips.cut(name)?.byteLength).toBeGreaterThan(500);
+    }
+    expect(clips.cut('沒有這句')).toBeNull();
+    expect(clips.seconds('沒有這句')).toBeNull();
   });
 
   it('排除某人時不會選到他', () => {
@@ -43,15 +56,15 @@ describe('家人說的話', () => {
 
   it('你丟牌、你吃牌，有時候會有人回話', () => {
     const game = table({ hands: [[], [], [], []], phase: thrown('虎', 0) });
-    expect(remarksOn(game, 'discard', 0, constant(0))[0]?.text).toContain('虎');
+    expect(remarksOn(game, 'discard', 0, constant(0))[0]?.mood).toBe('surprise');
     expect(remarksOn(game, 'discard', 0, constant(0.9))).toEqual([]);
     expect(remarksOn(game, 'eat3', 0, constant(0))).toHaveLength(1);
     expect(remarksOn(game, 'eat3', 0, constant(0.9))).toEqual([]);
   });
 
-  it('家人吃牌一定會講話，講的是吃到的那種', () => {
+  it('家人吃牌一定會講話', () => {
     const game = table({ hands: [[], [], [], []], melds: [[], [], [eaten('羊')], []] });
-    expect(remarksOn(game, 'eat3', 2, constant(0.5))[0]?.text).toBe('羊給阿嬤');
+    expect(remarksOn(game, 'eat3', 2, constant(0.5))[0]).toMatchObject({ seat: 2, mood: 'laugh' });
   });
 
   it('差一張就胡的人會得意，不然只說丟了什麼', () => {
@@ -61,8 +74,8 @@ describe('家人說的話', () => {
     expect(remarksOn(table({ hands: near, phase }), 'discard', 1, constant(0))[0]?.mood).toBe(
       'laugh',
     );
-    expect(remarksOn(table({ hands: far, phase }), 'discard', 1, constant(0))[0]?.text).toContain(
-      '豬',
+    expect(remarksOn(table({ hands: far, phase }), 'discard', 1, constant(0))[0]?.mood).toBe(
+      'calm',
     );
   });
 

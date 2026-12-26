@@ -1,17 +1,24 @@
 import '../ui/style.css';
+import { bytesOf } from '../art/dataUrl';
 import { CARD_FONT, drawAtlas, smallSprite } from '../art/cardAtlas';
 import { ZODIAC } from '../rules/config';
 import { Home } from '../scene/home';
+import { LIVING_ROOM } from '../scene/places';
 import { Stage } from '../scene/stage';
 import { find } from '../ui/dom';
 import { closeSheet, openSheet, wireSettings, wireSheets } from '../ui/sheets';
+import audio from '../ui/assets/audio.bin?inline';
+import { Clips } from '../ui/clips';
+import { Music } from '../ui/music';
 import { Sound } from '../ui/sound';
+import { Speaker } from '../ui/speaker';
 import { wireStick } from '../ui/stick';
 import { Voice } from '../ui/voice';
 import { Controller } from './controller';
 import { Family } from './family';
 import { wireCanvas } from './pointer';
 import { Roam } from './roam';
+import type { Settings } from './storage';
 import { load, save } from './storage';
 import { Table } from './table';
 
@@ -41,15 +48,25 @@ function wireTop(controller: Controller, roam: Roam): void {
   });
 }
 
-function wireSettingsTo(table: Table, sound: Sound, voice: Voice): void {
-  voice.enabled = table.settings.voice === 'on';
-  sound.enabled = table.settings.sound === 'on';
+interface Heard {
+  readonly sound: Sound;
+  readonly voice: Voice;
+  readonly music: Music;
+}
+
+function listen({ sound, voice, music }: Heard, settings: Settings): void {
+  sound.enabled = settings.sound === 'on';
+  voice.enabled = settings.voice === 'on';
+  music.enabled = settings.music === 'on';
+  if (!voice.enabled) voice.hush();
+}
+
+function wireSettingsTo(table: Table, heard: Heard): void {
+  listen(heard, table.settings);
   wireSettings({ ...table.settings }, (key, value) => {
     // 表單選項跟 Settings 一致，見 index.html
     table.settings = { ...table.settings, [key]: value };
-    sound.enabled = table.settings.sound === 'on';
-    voice.enabled = table.settings.voice === 'on';
-    if (!voice.enabled) voice.hush();
+    listen(heard, table.settings);
     save(table.snapshot());
   });
 }
@@ -69,20 +86,22 @@ function runLoop(stage: Stage, controller: Controller, roam: Roam): void {
 }
 
 async function boot(): Promise<void> {
-  const [home] = await Promise.all([Home.load(), waitForFont()]);
+  const [home] = await Promise.all([Home.load(LIVING_ROOM), waitForFont()]);
   const atlas = await drawAtlas(ZODIAC);
   document.documentElement.style.setProperty('--cards', `url(${smallSprite(atlas)})`);
   const canvas = find('scene') as HTMLCanvasElement;
   const stage = new Stage(canvas, atlas, home);
   const saved = load();
   const table = new Table(saved, Math.random);
-  const sound = new Sound();
-  const voice = new Voice();
+  const speaker = new Speaker(new Clips(bytesOf(audio).buffer));
+  const sound = new Sound(speaker);
+  const voice = new Voice(speaker);
+  const music = new Music(speaker);
   const family = new Family(stage, voice);
   const controller = new Controller(table, stage, sound, family);
   const roam = new Roam(stage, sound, family);
   wireSheets();
-  wireSettingsTo(table, sound, voice);
+  wireSettingsTo(table, { sound, voice, music });
   wireTop(controller, roam);
   wireCanvas(canvas, stage, roam);
   wireStick((ahead, aside) => {
@@ -96,7 +115,7 @@ async function boot(): Promise<void> {
   play.addEventListener('click', () => {
     sound.unlock();
     closeSheet('title');
-    voice.unlock();
+    music.start();
     document.body.classList.add('playing');
     stage.setMode('seat');
     stage.setHandVisible(true);

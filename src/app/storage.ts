@@ -8,6 +8,7 @@ export interface Settings {
   readonly sound: 'on' | 'off';
   /** 家人說話的聲音；泡泡一直都有 */
   readonly voice: 'on' | 'off';
+  readonly music: 'on' | 'off';
 }
 export interface Saved {
   readonly version: string;
@@ -24,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pace: 'normal',
   sound: 'on',
   voice: 'on',
+  music: 'on',
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

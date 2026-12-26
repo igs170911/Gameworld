@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DEFAULT_RULES, KINDS } from '../rules/config';
 import type { CardId, Game, Seat } from '../rules/types';
+import { Atmosphere } from './atmosphere';
 import { CameraRig } from './cameraRig';
 import { CardField } from './cardField';
 import type { Mood } from './cast';
@@ -12,8 +13,9 @@ import type { Pose } from './layout';
 import { layoutTable } from './layout';
 import { addLights } from './lights';
 import { Quality } from './quality';
-import type { Touch } from './toys';
-import { thingOf, Toys } from './toys';
+import type { Touch } from './things';
+import { thingOf } from './things';
+import { Toys } from './toys';
 import type { Insets, ViewMode } from './view';
 
 const DECK: Pose = { at: [0, 0.6, 0], turn: [Math.PI / 2, 0, 0], scale: 0.95 };
@@ -41,6 +43,7 @@ export class Stage {
   private readonly hand: HandView;
   private readonly toys: Toys;
   private readonly confetti = new Confetti();
+  private readonly atmosphere = new Atmosphere();
   private readonly clock = new THREE.Timer();
   private readonly ray = new THREE.Raycaster();
   private secrets: ReadonlySet<CardId> = new Set();
@@ -64,6 +67,7 @@ export class Stage {
     this.hand = new HandView(map, cardCount);
     this.toys = new Toys(home);
     this.scene.add(home.group, this.table.mesh, this.confetti.group, this.toys.fireworks.points);
+    this.scene.add(this.atmosphere.group);
   }
 
   /** 換到新的牌局狀態；fresh 代表剛發牌，整副牌從桌子中間發出去 */
@@ -184,5 +188,6 @@ export class Stage {
     this.confetti.update(dt);
     this.home.update(time, dt);
     this.toys.update(time, dt);
+    this.atmosphere.update(time);
   }
 }

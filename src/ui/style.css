@@ -7,6 +7,8 @@
   --deep: #4a1410;
   --gold: #f2bb3f;
   --green: #2f7d5b;
+  --glass: rgb(28 14 10 / 66%);
+  --line: rgb(242 187 63 / 34%);
 
   font:
     500 16px/1.5 'Chiron GoRound TC',
@@ -84,6 +86,7 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  background: linear-gradient(rgb(12 4 2 / 55%), transparent 20%);
   visibility: hidden;
   pointer-events: none;
 }
@@ -105,18 +108,18 @@ button {
 
 #wall {
   margin-inline-end: auto;
-  padding: 4px 12px;
-  border-radius: 99px;
-  background: var(--deep);
   color: var(--paper);
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 900;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 80%);
 }
 
 #top button {
   min-height: 44px;
   padding: 0 14px;
-  border-radius: 12px;
-  background: var(--deep);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--glass);
   color: var(--paper);
   font-size: 15px;
 }
@@ -129,8 +132,10 @@ button {
 
 .tag {
   padding: 3px 10px;
-  border-radius: 10px;
-  background: var(--paper);
+  border-bottom: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--glass);
+  color: var(--paper);
   line-height: 1.25;
   text-align: center;
   white-space: nowrap;
@@ -160,7 +165,9 @@ button {
 }
 
 .tag.active {
-  background: var(--gold);
+  border-color: var(--gold);
+  background: rgb(28 14 10 / 86%);
+  color: var(--gold);
 }
 
 .say {
@@ -168,10 +175,11 @@ button {
   z-index: 2;
   top: 0;
   left: 0;
-  padding: 4px 14px;
-  border-radius: 14px;
-  background: var(--red);
-  color: var(--paper);
+  padding: 6px 14px;
+  border-radius: 14px 14px 14px 3px;
+  background: var(--paper);
+  box-shadow: 0 3px 14px rgb(0 0 0 / 45%);
+  color: var(--ink);
   font-size: 18px;
   font-weight: 900;
   white-space: nowrap;
@@ -207,12 +215,10 @@ button {
 }
 
 #waits {
-  padding: 3px 10px;
-  border-radius: 10px;
-  background: var(--green);
-  color: #fff;
+  color: var(--gold);
   font-size: 14px;
   line-height: 1.35;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 80%);
 }
 
 #waits:empty {
@@ -230,10 +236,10 @@ button {
 #message {
   flex: 1;
   padding: 7px 12px;
-  border-radius: 12px;
-  background: var(--deep);
+  border-radius: 8px;
+  background: var(--glass);
   color: var(--paper);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.35;
 }
 
@@ -269,10 +275,12 @@ button {
 
 .btn {
   min-height: 46px;
-  padding: 4px 16px;
-  border-radius: 12px;
+  padding: 4px 18px;
+  border-radius: 8px;
   background: var(--paper);
-  box-shadow: 0 3px 0 rgb(0 0 0 / 35%);
+  box-shadow:
+    inset 0 -3px 0 rgb(42 26 20 / 20%),
+    0 4px 12px rgb(0 0 0 / 35%);
   font-weight: 900;
 }
 
@@ -313,10 +321,11 @@ button {
   width: 100%;
   max-width: 520px;
   margin: auto;
-  padding: 20px;
-  border: 5px double var(--red);
-  border-radius: 18px;
+  padding: 22px;
+  border-top: 6px solid var(--red);
+  border-radius: 10px;
   background: var(--paper);
+  box-shadow: 0 18px 60px rgb(0 0 0 / 55%);
   user-select: text;
 }
 
@@ -350,16 +359,18 @@ button {
 }
 
 #title h1 {
-  color: var(--gold);
-  font-size: clamp(72px, 23vw, 132px);
+  color: var(--paper);
+  font-size: clamp(76px, 24vw, 136px);
   line-height: 1;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 12px var(--red);
+  text-shadow:
+    0 2px 0 rgb(120 20 12 / 90%),
+    0 6px 30px rgb(0 0 0 / 70%);
 }
 
 #title p {
   max-width: 20em;
   color: var(--paper);
+  text-wrap: balance;
   font-size: 17px;
 }
 
@@ -518,9 +529,9 @@ label span {
   display: none;
   width: 124px;
   height: 124px;
-  border: 3px solid rgb(253 246 224 / 70%);
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: rgb(74 20 16 / 35%);
+  background: rgb(28 14 10 / 42%);
   place-items: center;
   touch-action: none;
 }
@@ -551,9 +562,11 @@ label span {
   top: 68px;
   left: 50%;
   max-width: 88vw;
-  padding: 5px 16px;
-  border-radius: 99px;
-  background: var(--paper);
+  padding: 6px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgb(28 14 10 / 82%);
+  color: var(--paper);
   font-weight: 900;
   text-align: center;
   transform: translateX(-50%);
