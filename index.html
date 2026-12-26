@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>老鼠牌</title>
+    <meta
+      name="claude:search"
+      content="老鼠牌（十二生肖牌）3D 手機紙牌遊戲：坐在過年的阿嬤家客廳，跟三個電腦扮演的家人輪流抽牌、丟牌、吃牌，湊滿三張或四張一組，最後剩一對就胡牌。復古台味的生肖牌面，可以轉動視角、點電視和橘貓。類似簡化版麻將的傳統牌戲。Zodiac card game, mahjong or rummy style, single player."
+    />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;900&amp;display=swap"
+    />
+    <script type="module" src="/src/app/main.ts"></script>
+  </head>
+  <body>
+    <canvas id="scene" role="img" aria-label="阿嬤家客廳的牌桌，可以拖曳轉動"></canvas>
+    <main id="game" inert>
+      <header id="top">
+        <span id="wall"></span>
+        <button type="button" id="look">看客廳</button>
+        <button type="button" id="open-rules">規則</button>
+        <button type="button" id="open-settings">設定</button>
+      </header>
+      <div class="person"><div id="tag-1" class="tag"></div></div>
+      <div class="person"><div id="tag-2" class="tag"></div></div>
+      <div class="person"><div id="tag-3" class="tag"></div></div>
+      <section id="bar" aria-label="你的操作">
+        <div id="mine">
+          <div id="tag-0" class="tag"></div>
+          <p id="waits"></p>
+        </div>
+        <div id="controls">
+          <p id="message" role="status"></p>
+          <div id="actions"></div>
+        </div>
+        <div id="hand"></div>
+      </section>
+    </main>
+    <p id="say-1" class="say" hidden></p>
+    <p id="say-2" class="say" hidden></p>
+    <p id="say-3" class="say" hidden></p>
+
+    <section id="title" class="sheet">
+      <h1>老鼠牌</h1>
+      <p id="title-note">過年回阿嬤家打牌。三張四張湊一組，最後剩一對就胡！</p>
+      <button type="button" id="play" class="btn main" disabled>佈置阿嬤家中…</button>
+      <button type="button" id="title-rules" class="btn plain">先看規則</button>
+    </section>
+
+    <section id="rules" class="sheet" role="dialog" aria-modal="true" aria-label="規則" hidden>
+      <div class="paper">
+        <h2>怎麼玩</h2>
+        <ol>
+          <li>12 生肖各 10 張，共 120 張。莊家拿 14 張，其他人 13 張，莊家先丟一張。</li>
+          <li>
+            有人丟牌，從下家開始照順序問。手上有兩張一樣的可以吃成 3 張，有三張一樣的可以吃成 4 張。
+          </li>
+          <li>沒人要，下家就先抽一張，再丟一張不要的。</li>
+          <li>自己抽到四張一樣的可以暗槓，再補抽一張。</li>
+          <li>全部湊成 3 張或 4 張一組，最後剩兩張一樣的，就胡了。胡牌比吃牌優先。</li>
+        </ol>
+        <h3>輸贏算瓜子</h3>
+        <ul>
+          <li>胡牌 10 顆，每組暗槓加 5 顆，自摸再加 5 顆。</li>
+          <li>胡別人丟的，丟牌的人付；自摸每家都付。</li>
+          <li>莊家輸的時候多付 5 顆。贏的人當下一局的莊家。</li>
+        </ul>
+        <button type="button" id="close-rules" class="btn main">知道了</button>
+      </div>
+    </section>
+
+    <section id="settings" class="sheet" role="dialog" aria-modal="true" aria-label="設定" hidden>
+      <div class="paper">
+        <h2>設定</h2>
+        <fieldset>
+          <legend>電腦強度</legend>
+          <label
+            ><input type="radio" id="level-easy" name="level" value="easy" /><span
+              >輕鬆</span
+            ></label
+          >
+          <label
+            ><input type="radio" id="level-normal" name="level" value="normal" /><span
+              >認真</span
+            ></label
+          >
+        </fieldset>
+        <fieldset>
+          <legend>出牌速度</legend>
+          <label
+            ><input type="radio" id="pace-slow" name="pace" value="slow" /><span>慢</span></label
+          >
+          <label
+            ><input type="radio" id="pace-normal" name="pace" value="normal" /><span
+              >普通</span
+            ></label
+          >
+          <label
+            ><input type="radio" id="pace-fast" name="pace" value="fast" /><span>快</span></label
+          >
+        </fieldset>
+        <fieldset>
+          <legend>聲音</legend>
+          <label><input type="radio" id="sound-on" name="sound" value="on" /><span>開</span></label>
+          <label
+            ><input type="radio" id="sound-off" name="sound" value="off" /><span>關</span></label
+          >
+        </fieldset>
+        <button type="button" id="close-settings" class="btn main">好</button>
+      </div>
+    </section>
+
+    <section id="result" class="sheet" role="dialog" aria-modal="true" aria-label="這局結果" hidden>
+      <div class="paper" id="result-body"></div>
+    </section>
+  </body>
+</html>

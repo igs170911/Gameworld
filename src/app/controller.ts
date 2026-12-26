@@ -1,0 +1,170 @@
+import type { CardId, Game } from '../rules/types';
+import { layoutHand } from '../scene/handLayout';
+import type { Stage } from '../scene/stage';
+import { find } from '../ui/dom';
+import { placeTag, renderBar, renderHand, renderTag, say } from '../ui/hud';
+import { showResult } from '../ui/sheets';
+import type { Sound } from '../ui/sound';
+import type { ActionId, Happening } from './narration';
+import { describeWaits, handOrder, nameOf, narrate, whatHappened, zodiacOf } from './narration';
+import { viewResult } from './resultView';
+import { save } from './storage';
+import type { Table } from './table';
+import { ME } from './table';
+
+const PACE = { slow: 1500, normal: 950, fast: 450 } as const;
+const DEAL_TIME = 1300;
+const RESULT_WAIT = 2600;
+const LINES: Partial<Record<Happening, readonly string[]>> = {
+  eat3: ['這張我要！', '吃！', '剛好欠這張'],
+  eat4: ['四張啦！', '整組收走'],
+  hidden: ['暗槓！', '嘿嘿，暗槓'],
+  added: ['再補一張！'],
+  win: ['胡啦！'],
+};
+
+/** 把牌局、3D 畫面、按鈕和聲音接起來，並控制節奏 */
+export class Controller {
+  playing = false;
+  private timer = 0;
+
+  constructor(
+    private readonly table: Table,
+    private readonly stage: Stage,
+    private readonly sound: Sound,
+  ) {}
+
+  /** 開始或接著玩 */
+  start(): void {
+    this.playing = true;
+    this.stage.setMode('seat');
+    this.stage.setHandVisible(true);
+    this.resize();
+    this.stage.sync(this.table.game, true);
+    this.refresh();
+    this.schedule(DEAL_TIME);
+  }
+
+  resize(): void {
+    const { innerWidth: width, innerHeight: height } = window;
+    const area = layoutHand(width, height, 14);
+    find('hand').style.height = `${area.height}px`;
+    const bottom = height - find('bar').getBoundingClientRect().top;
+    this.stage.resize(width, height, {
+      top: height < 480 ? 0 : find('top').offsetHeight + 26,
+      bottom,
+    });
+    if (this.playing) this.renderCards();
+  }
+
+  placeTags(): void {
+    for (const seat of [1, 2, 3]) {
+      const { x, y } = this.stage.tagPoint(seat);
+      placeTag(seat, x * window.innerWidth, y * window.innerHeight);
+    }
+  }
+
+  readonly onAction = (action: ActionId): void => {
+    this.step(() => {
+      this.table.act(action);
+    });
+  };
+
+  readonly onPick = (card: CardId): void => {
+    this.step(() => {
+      this.table.pick(card);
+    });
+  };
+
+  private step(change: () => void): void {
+    this.sound.unlock();
+    const before = this.table.game;
+    change();
+    if (this.table.game !== before) this.react(before);
+    else this.refresh();
+  }
+
+  private react(before: Game): void {
+    const { game } = this.table;
+    const { what, seat } = whatHappened(before, game);
+    this.playSound(what, seat);
+    const lines = LINES[what];
+    if (lines && seat !== ME) say(seat, lines[Math.floor(Math.random() * lines.length)] ?? '');
+    if (what === 'win') this.stage.celebrate();
+    this.stage.sync(game, false);
+    this.refresh();
+    save(this.table.snapshot());
+    this.schedule(PACE[this.table.settings.pace]);
+  }
+
+  private playSound(what: Happening, seat: number): void {
+    if (what === 'win') this.sound[seat === ME ? 'win' : 'lose']();
+    else if (what === 'discard') this.sound.slap();
+    else if (what === 'draw') this.sound.draw();
+    else if (what === 'drawn-game') this.sound.lose();
+    else this.sound.claim();
+  }
+
+  private schedule(delay: number): void {
+    window.clearTimeout(this.timer);
+    if (this.table.game.phase.name === 'over') {
+      this.timer = window.setTimeout(this.showResult, RESULT_WAIT);
+    } else if (!this.table.waiting) {
+      this.timer = window.setTimeout(this.advance, delay);
+    }
+  }
+
+  private readonly advance = (): void => {
+    const before = this.table.game;
+    this.table.advance();
+    this.react(before);
+  };
+
+  private readonly showResult = (): void => {
+    const { game, scores } = this.table;
+    if (game.phase.name !== 'over') return;
+    showResult(viewResult(game, game.phase.result, scores), () => {
+      this.table.nextRound();
+      save(this.table.snapshot());
+      this.start();
+    });
+  };
+
+  private refresh(): void {
+    const { game, prompt, selected, scores } = this.table;
+    game.players.forEach((player, seat) => {
+      renderTag(seat, {
+        name: nameOf(seat),
+        dealer: seat === game.dealer,
+        active: game.phase.name === 'act' && game.turn === seat,
+        cards: player.hand.length,
+        seeds: scores[seat] ?? 0,
+      });
+    });
+    const { message, actions } = narrate(game, ME, prompt.choices, selected);
+    renderBar(message, actions, this.onAction);
+    find('wall').textContent = `牌堆 ${game.wall.length} 張`;
+    find('waits').textContent = describeWaits(game, ME, selected);
+    this.renderCards();
+  }
+
+  private renderCards(): void {
+    const { game, selected } = this.table;
+    const cards = game.phase.name === 'over' ? [] : handOrder(game, ME);
+    const drawn = game.phase.name === 'act' && game.turn === ME ? game.phase.drawn : null;
+    const area = layoutHand(window.innerWidth, window.innerHeight, cards.length);
+    const top = find('hand').getBoundingClientRect().top;
+    this.stage.setHand(cards, area, top, selected);
+    const buttons = cards.flatMap((card, i) => {
+      const slot = area.slots[i];
+      const state = {
+        card,
+        label: zodiacOf(card),
+        selected: card === selected,
+        drawn: card === drawn,
+      };
+      return slot ? [{ ...state, ...slot }] : [];
+    });
+    renderHand(buttons, this.onPick);
+  }
+}

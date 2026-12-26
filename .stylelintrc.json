@@ -1,0 +1,9 @@
+{
+  "extends": "stylelint-config-standard",
+  "rules": {
+    "max-nesting-depth": 2,
+    "declaration-no-important": true,
+    "selector-max-id": 1,
+    "selector-max-compound-selectors": 3
+  }
+}
