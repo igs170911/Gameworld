@@ -102,8 +102,11 @@ test('走動時跳、蹲下、做動作，再偷一把瓜子', async ({ page }) 
   const problems = collectProblems(page);
   await open(page);
   await page.locator('#look').click();
-  await page.locator('#jump').click();
+  // 蹲下再站起來，跳完才能做下一個動作
   await page.locator('#crouch').click();
+  await page.locator('#crouch').click();
+  await page.locator('#jump').click();
+  await frames(page, 60);
   const talk = page.locator('#talk');
   await page.locator('#act').click();
   await talk.getByRole('button', { name: '揮手' }).click();
