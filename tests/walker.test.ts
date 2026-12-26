@@ -47,14 +47,60 @@ describe('在客廳走動', () => {
     expect(walker.at.z).toBeCloseTo(14, 1);
   });
 
-  it('坐沙發比較矮，一走就站起來；坐回位子回到原點', () => {
+  it('輕推用走的，推到底用跑的，蹲著走最慢；身體轉向走的方向', () => {
     const walker = new Walker();
     walker.stand();
-    const standing = walker.height;
+    walker.at = { x: 8, z: 12 };
+    walker.step(0.5, 0, Math.PI, FRAME);
+    const walking = walker.speed;
+    expect(walker.gait).toBe('walk');
+    expect(walker.heading).toBeCloseTo(0);
+    walker.step(1, 0, Math.PI, FRAME);
+    expect(walker.gait).toBe('run');
+    expect(walker.speed).toBeGreaterThan(walking);
+    walker.crouched = true;
+    walker.step(1, 0, Math.PI, FRAME);
+    expect(walker.gait).toBe('sneak');
+    expect(walker.speed).toBeLessThan(walking);
+    walker.turnTo({ x: 100, z: walker.at.z });
+    expect(walker.heading).toBeCloseTo(Math.PI / 2);
+  });
+
+  it('點牌桌另一邊會繞過去，不會卡在桌子前面', () => {
+    const spots = [
+      { x: 0, z: 13.5 },
+      { x: 10, z: 12 },
+      { x: -9, z: 13 },
+      { x: 0, z: -13 },
+      { x: 9.5, z: -12 },
+      { x: -5, z: -13 },
+      { x: 10, z: 2 },
+      { x: -10.2, z: 5 },
+    ];
+    const far = spots.flatMap((from) => {
+      return spots.map((goal) => {
+        const walker = new Walker();
+        walker.at = keepClear(from);
+        walker.walkTo(goal);
+        for (let i = 0; i < 900; i++) walker.step(0, 0, 0, FRAME);
+        const { x, z } = keepClear(goal);
+        return { from, goal, at: walker.at, left: Math.hypot(walker.at.x - x, walker.at.z - z) };
+      });
+    });
+    expect(far.filter(({ left }) => left > 0.5)).toEqual([]);
+  });
+
+  it('坐沙發、蹲下比較矮；坐回位子回到原點', () => {
+    const walker = new Walker();
+    walker.stand();
+    const standing = walker.head;
     walker.restOnSofa();
-    expect(walker.height).toBeLessThan(standing);
-    walker.step(1, 0, 0, FRAME);
-    expect(walker.height).toBe(standing);
+    expect(walker.head).toBeLessThan(standing);
+    walker.pose('crouch');
+    expect(walker.head).toBeLessThan(standing);
+    walker.pose('stand');
+    expect(walker.head).toBe(standing);
+    expect(walker.arrived).toBe(true);
     walker.sit();
     expect(walker.at).toEqual({ x: 0, z: 9 });
   });

@@ -11,6 +11,9 @@ const KEYS: Readonly<Record<string, readonly [number, number]>> = {
   d: [0, 1],
 };
 
+/** 鍵盤平常用走的 */
+const STROLL = 0.7;
+
 /** 走路用的搖桿；電腦可以用方向鍵或 WASD。回報往前和往右多少，-1 到 1 */
 export function wireStick(onSteer: (ahead: number, aside: number) => void): void {
   const stick = find('stick');
@@ -42,19 +45,25 @@ export function wireStick(onSteer: (ahead: number, aside: number) => void): void
 
 function wireKeys(onSteer: (ahead: number, aside: number) => void): void {
   const held = new Set<string>();
+  let fast = false;
   const report = (): void => {
     const moves = [...held].map((key) => KEYS[key] ?? [0, 0]);
-    onSteer(
-      moves.reduce((sum, [ahead]) => sum + ahead, 0),
-      moves.reduce((sum, [, aside]) => sum + aside, 0),
-    );
+    const ahead = moves.reduce((sum, [n]) => sum + n, 0);
+    const aside = moves.reduce((sum, [, n]) => sum + n, 0);
+    // 按住 Shift 用跑的
+    const push = (fast ? 1 : STROLL) / Math.max(1, Math.hypot(ahead, aside));
+    onSteer(ahead * push, aside * push);
   };
   window.addEventListener('keydown', (event) => {
-    if (!(event.key in KEYS) || event.target instanceof HTMLInputElement) return;
-    held.add(event.key);
-    report();
+    if (event.target instanceof HTMLInputElement) return;
+    fast = event.shiftKey;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (key in KEYS) held.add(key);
+    if (held.size > 0) report();
   });
   window.addEventListener('keyup', (event) => {
-    if (held.delete(event.key)) report();
+    fast = event.shiftKey;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (held.delete(key) || held.size > 0) report();
   });
 }

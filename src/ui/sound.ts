@@ -17,10 +17,28 @@ const RECORDED = [
   'creak',
   'scrape',
   'crackers',
+  'whoosh',
+  'thud',
+  'step',
+  'land',
+  'grab',
 ] as const;
 type Recorded = (typeof RECORDED)[number];
-export type Noise =
-  'scrape' | 'slap' | 'draw' | 'crunch' | 'pour' | 'click' | 'ring' | 'boom' | 'door';
+/** 直接播錄音的，和播多大聲 */
+const PLAIN = {
+  scrape: 0.9,
+  slap: 0.9,
+  crunch: 0.9,
+  click: 0.9,
+  pour: 1,
+  whoosh: 0.8,
+  thud: 1,
+  land: 0.7,
+  grab: 0.9,
+} as const;
+export type Noise = keyof typeof PLAIN | 'draw' | 'ring' | 'boom' | 'door';
+
+const isPlain = (noise: Noise): noise is keyof typeof PLAIN => noise in PLAIN;
 
 /** 音效：拍牌、倒茶這些用錄好的，提示音用合成的 */
 export class Sound {
@@ -73,9 +91,7 @@ export class Sound {
 
   /** 摸家裡東西的小聲音 */
   make(noise: Noise): void {
-    if (noise === 'scrape' || noise === 'slap' || noise === 'crunch' || noise === 'click')
-      this.record(noise, 0.9);
-    else if (noise === 'pour') this.record(noise, 1);
+    if (isPlain(noise)) this.record(noise, PLAIN[noise]);
     else if (noise === 'draw') this.draw();
     else if (noise === 'door') this.record('creak', 0.8);
     else if (noise === 'boom') for (const at of [0.1, 1.7, 3.3]) this.noise(at, 0.7, 180, 0.7);
@@ -84,6 +100,11 @@ export class Sound {
         { pitch: 988, at: 0, length: 0.2 },
         { pitch: 1319, at: 0.1, length: 0.35 },
       ]);
+  }
+
+  /** 踩在磨石子地板上，用跑的比較大聲 */
+  step(loud: number): void {
+    this.record('step', loud);
   }
 
   /** 旋律加一串鞭炮 */

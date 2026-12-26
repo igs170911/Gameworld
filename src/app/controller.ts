@@ -7,6 +7,7 @@ import { showResult } from '../ui/sheets';
 import type { Sound } from '../ui/sound';
 import { remarkOnScores, remarksOn, whileWaiting } from './chatter';
 import type { Family } from './family';
+import type { Move } from './mischief';
 import type { ActionId, Happening } from './narration';
 import { describeWaits, handOrder, nameOf, narrate, whatHappened, zodiacOf } from './narration';
 import { viewResult } from './resultView';
@@ -74,6 +75,13 @@ export class Controller {
       this.table.pick(card);
     });
   };
+
+  /** 牌局以外的瓜子進出 */
+  settle(move: Move): void {
+    this.table.move(move);
+    this.refresh();
+    save(this.table.snapshot());
+  }
 
   private step(change: () => void): void {
     this.sound.unlock();

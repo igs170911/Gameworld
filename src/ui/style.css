@@ -548,10 +548,29 @@ label span {
   pointer-events: none;
 }
 
+#moves {
+  position: fixed;
+  right: 14px;
+  bottom: 24px;
+  display: none;
+  gap: 8px;
+}
+
+.roaming #moves:not([hidden]) {
+  display: flex;
+}
+
+#moves button {
+  width: 58px;
+  min-height: 58px;
+  padding: 0;
+  border-radius: 50%;
+}
+
 #poke {
   position: fixed;
-  right: 22px;
-  bottom: 62px;
+  right: 14px;
+  bottom: 94px;
   min-height: 60px;
   font-size: 20px;
 }

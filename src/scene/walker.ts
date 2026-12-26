@@ -1,12 +1,15 @@
+import type { Gait, Posture } from './player/performer';
+import { headingFor } from './route';
+import { PACE } from './player/performer';
 import { EYE } from './view';
 
-/** 站起來的眼睛高度；坐沙發矮一點。地板在 -7.2 */
-const STANDING = 11;
-const ON_SOFA = 4.6;
+/** 頭的高度，鏡頭繞著這裡轉。地板在 -7.2 */
+const HEAD = { stand: 8.9, crouch: 5, rest: 5.4 } as const;
 /** 站起來會往後退到椅子後面 */
 const BEHIND_CHAIR = 13.5;
-const SPEED = 11;
 const BODY = 1.6;
+/** 搖桿推超過這個就用跑的 */
+const JOG = 0.8;
 const ROOM = { left: -17.5, right: 17.5, back: -17.5, front: 22 } as const;
 
 /** 走路會撞到的東西：桌子、自己的椅子、三個人、電視櫃、電扇、盆栽、椅子 [x, z, 半徑] */
@@ -51,6 +54,8 @@ function pushFrom(block: Block, { x, z }: Spot): Spot {
     : { x, z: z + overZ * (dz < 0 ? -1 : 1) };
 }
 
+const apart = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.z - b.z);
+
 /** 把位置推到不會穿牆、穿桌子的地方 */
 export function keepClear(spot: Spot): Spot {
   let { x, z } = [SOFA, ALTAR, SHELF].reduce((at, block) => pushFrom(block, at), spot);
@@ -71,23 +76,46 @@ export function keepClear(spot: Spot): Spot {
 /** 玩家的身體：坐著、站著走、坐沙發 */
 export class Walker {
   at: Spot = { x: EYE[0], z: EYE[2] };
-  height: number = EYE[1];
+  head: number = EYE[1];
+  gait: Gait = 'walk';
+  crouched = false;
+  /** 現在每秒移動多少 */
+  speed = 0;
+  /** 身體面向哪裡，0 是背對牌桌那面牆的反方向（+z） */
+  heading = Math.PI;
   private goal: Spot | null = null;
 
   sit(): void {
     this.at = { x: EYE[0], z: EYE[2] };
-    this.height = EYE[1];
+    this.head = EYE[1];
     this.goal = null;
   }
 
   stand(): void {
     this.at = keepClear({ x: EYE[0], z: BEHIND_CHAIR });
-    this.height = STANDING;
+    this.head = HEAD.stand;
+    this.heading = Math.PI;
+  }
+
+  /** 站、蹲，頭的高度跟著變 */
+  pose(posture: Posture): void {
+    this.head = HEAD[posture];
+  }
+
+  /** 轉身面對某個點 */
+  turnTo({ x, z }: Spot): void {
+    this.heading = Math.atan2(x - this.at.x, z - this.at.z);
+  }
+
+  get arrived(): boolean {
+    return this.goal === null;
   }
 
   restOnSofa(): void {
     this.at = { x: SOFA.x + 0.4, z: SOFA.z };
-    this.height = ON_SOFA;
+    this.head = HEAD.rest;
+    this.heading = Math.PI / 2;
+    this.speed = 0;
     this.goal = null;
   }
 
@@ -99,28 +127,33 @@ export class Walker {
   /** ahead 往前、aside 往右，-1 到 1；yaw 是面向的角度，往左轉為正 */
   step(ahead: number, aside: number, yaw: number, dt: number): void {
     const pushing = Math.hypot(ahead, aside);
+    const { x, z } = this.at;
+    const upright = pushing > JOG ? 'run' : 'walk';
+    this.gait = this.crouched ? 'sneak' : upright;
     if (pushing > 0.05) {
       this.goal = null;
-      const pace = (SPEED * dt) / Math.max(1, pushing);
+      const pace = (PACE[this.gait] * dt) / pushing;
       this.move(
         (Math.cos(yaw) * aside - Math.sin(yaw) * ahead) * pace,
         (-Math.sin(yaw) * aside - Math.cos(yaw) * ahead) * pace,
       );
     } else if (this.goal) this.approach(this.goal, dt);
+    this.speed = dt > 0 ? Math.hypot(this.at.x - x, this.at.z - z) / dt : 0;
   }
 
   private approach(goal: Spot, dt: number): void {
-    const [dx, dz] = [goal.x - this.at.x, goal.z - this.at.z];
-    const left = Math.hypot(dx, dz);
-    const pace = Math.min(left, SPEED * dt);
-    if (left > 0.05) this.move((dx / left) * pace, (dz / left) * pace);
-    const after = Math.hypot(goal.x - this.at.x, goal.z - this.at.z);
-    // 被東西擋住、走不近了就停
-    if (after < 0.05 || after > left - pace * 0.1) this.goal = null;
+    const { at } = this;
+    const left = apart(at, goal);
+    const pace = Math.min(left, PACE[this.gait] * dt);
+    if (pace === 0) return;
+    const [ux, uz] = headingFor(at, goal);
+    this.move(ux * pace, uz * pace);
+    // 走到了，或被東西擋住、幾乎沒動，就停
+    if (apart(this.at, goal) < 0.05 || apart(this.at, at) < pace * 0.15) this.goal = null;
   }
 
   private move(dx: number, dz: number): void {
-    this.height = STANDING;
+    this.heading = Math.atan2(dx, dz);
     this.at = keepClear({ x: this.at.x + dx, z: this.at.z + dz });
   }
 }

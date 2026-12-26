@@ -14,6 +14,8 @@ const PER_PAGE = 4;
 export class Talk {
   private seat: Seat | null = null;
   private page = 0;
+  /** 除了說話，還能對這個人做什麼；排在最前面 */
+  extras: (seat: Seat) => readonly TalkChoice[] = () => [];
 
   constructor(
     private readonly sound: Sound,
@@ -32,9 +34,7 @@ export class Talk {
   }
 
   private render(seat: Seat): void {
-    const offers = offersFor(seat);
-    const start = (this.page * PER_PAGE) % offers.length;
-    const choices = offers.slice(start, start + PER_PAGE).map((offer): TalkChoice => {
+    const words = offersFor(seat).map((offer): TalkChoice => {
       return {
         label: offer.say,
         choose: () => {
@@ -42,6 +42,10 @@ export class Talk {
         },
       };
     });
+    const all = [...this.extras(seat), ...words];
+    const pages = Math.ceil(all.length / PER_PAGE);
+    const start = (this.page % pages) * PER_PAGE;
+    const choices = all.slice(start, start + PER_PAGE);
     showTalk(`跟${nameOf(seat)}說`, choices, {
       more: () => {
         this.page++;

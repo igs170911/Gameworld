@@ -4,7 +4,7 @@ export type PictureName =
   | 'floor'
   | 'furniture'
   | 'grain'
-  | 'hair'
+  | 'wig'
   | 'leaf'
   | 'market'
   | 'night'

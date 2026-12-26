@@ -24,3 +24,16 @@ export function nearestPerson(people: readonly Person[], eye: Eye): string | nul
   }
   return best?.name ?? null;
 }
+
+interface Sitting {
+  /** 臉朝向的角度 */
+  readonly facing: number;
+  readonly neck: { readonly x: number; readonly z: number };
+}
+
+/** 這個位置是不是在他背後，轉頭也看不到 */
+export function isBehind({ facing, neck }: Sitting, at: { x: number; z: number }): boolean {
+  const [dx, dz] = [at.x - neck.x, at.z - neck.z];
+  const ahead = dx * Math.sin(facing) + dz * Math.cos(facing);
+  return ahead < -0.25 * Math.hypot(dx, dz);
+}

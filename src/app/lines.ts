@@ -27,7 +27,11 @@ export type Topic =
   | 'chat'
   | 'tea'
   | 'gift'
-  | 'greet';
+  | 'greet'
+  | 'caught'
+  | 'robbed'
+  | 'hit'
+  | 'show';
 
 type Lines = Readonly<Record<Topic, readonly string[]>>;
 

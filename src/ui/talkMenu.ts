@@ -5,7 +5,8 @@ export interface TalkChoice {
   readonly choose: () => void;
 }
 interface Controls {
-  readonly more: () => void;
+  /** 還有下一頁才有 */
+  readonly more?: () => void;
   readonly close: () => void;
 }
 
@@ -19,8 +20,8 @@ export function showTalk(
   node.replaceChildren(
     make('header', {}, [
       make('b', { text: title }),
-      button('換話題', 'quiet', more),
-      button('不聊了', 'quiet', close),
+      ...(more ? [button('換話題', 'quiet', more)] : []),
+      button(more ? '不聊了' : '算了', 'quiet', close),
     ]),
     make('div', { className: 'choices' }, list),
   );

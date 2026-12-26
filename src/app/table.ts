@@ -4,6 +4,8 @@ import { DEFAULT_RULES } from '../rules/config';
 import { discard, kong, newGame, winBySelf } from '../rules/game';
 import { nextDealer } from '../rules/scoring';
 import type { CardId, ClaimAction, Game } from '../rules/types';
+import type { Move } from './mischief';
+import { moveSeeds } from './mischief';
 import type { ActionId } from './narration';
 import type { Prompt } from './session';
 import { answerPrompt, computerMove, promptFor } from './session';
@@ -76,6 +78,11 @@ export class Table {
     this.selected = null;
     this.prompt = NO_PROMPT;
     this.game = newGame(DEFAULT_RULES, nextDealer(this.game), this.random);
+  }
+
+  /** 牌局以外的瓜子進出：偷的、賠的 */
+  move(move: Move): void {
+    this.scores = moveSeeds(this.scores, move);
   }
 
   snapshot(): Saved {

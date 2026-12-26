@@ -39,7 +39,7 @@ async function loadPictures(place: Place): Promise<Pictures> {
 function extrasOf(atlas: Atlas, pictures: Pictures): Partial<Look> {
   if (atlas === 'floor') return { tile: pictures.tile };
   if (atlas === 'shell') return { grain: pictures.grain };
-  return atlas === 'hair' || atlas === 'leaf' ? { cutout: atlas } : {};
+  return atlas === 'wig' || atlas === 'leaf' ? { cutout: atlas } : {};
 }
 
 /** 表情和轉頭的數字，兩個零件（身體、頭髮）共用同一份 */
@@ -53,6 +53,13 @@ function personUniforms(part: Part, actor: Actor): Record<string, THREE.IUniform
     side: { value: new THREE.Vector3(Math.cos(angle), 0, -Math.sin(angle)) },
     breath: { value: 0 },
   };
+}
+
+/** 零件的中心；人不移動，留在原點 */
+function middleOf({ name, geometry }: Part): THREE.Vector3 {
+  const middle = new THREE.Vector3();
+  geometry.computeBoundingBox();
+  return isWho(name) ? middle : (geometry.boundingBox?.getCenter(middle) ?? middle);
 }
 
 interface Skin {
@@ -72,7 +79,10 @@ export class Home {
     parts: readonly Part[],
     private readonly pictures: Pictures,
   ) {
-    for (const part of parts) this.add(part, pictures);
+    // 扇葉要繞著馬達轉，不是繞著三片葉子的中間轉
+    const cage = parts.find(({ name }) => name === 'cage');
+    const axle = cage && middleOf(cage);
+    for (const part of parts) this.add(part, part.name === 'blades' ? axle : middleOf(part));
     hangOutlook(this.thing('alley'), pictures.market, Math.PI);
     hangOutlook(this.thing('outside'), pictures.night, 0);
   }
@@ -111,7 +121,8 @@ export class Home {
     }
   }
 
-  private add(part: Part, pictures: Pictures): void {
+  private add(part: Part, middle = new THREE.Vector3()): void {
+    const { pictures } = this;
     const { name, atlas, geometry, veil } = part;
     const surroundings = pictures.env;
     const picture = pictures[atlas satisfies Atlas];
@@ -124,10 +135,6 @@ export class Home {
       ...person,
     });
     // 原點移到零件中心，轉動和縮放才會以自己為中心
-    geometry.computeBoundingBox();
-    const middle = isWho(name)
-      ? new THREE.Vector3()
-      : (geometry.boundingBox ?? new THREE.Box3()).getCenter(new THREE.Vector3());
     geometry.translate(-middle.x, -middle.y, -middle.z);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.copy(middle);
@@ -140,7 +147,7 @@ export class Home {
       return;
     }
     this.group.add(mesh);
-    if (!veil && atlas !== 'hair') this.things.set(name, mesh);
+    if (!veil && atlas !== 'wig') this.things.set(name, mesh);
   }
 
   private dress(name: Who, part: Part): Record<string, THREE.IUniform> {

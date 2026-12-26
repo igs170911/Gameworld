@@ -72,12 +72,14 @@ test('站起來、走動、摸東西、關掉說話聲音，再坐回來', async
   await page.keyboard.down('d');
   await page.waitForTimeout(1500);
   await page.keyboard.up('d');
-  // 往上看牆壁，再從左到右點過去，一定會點到掛在牆上的東西
+  // 牆上掛滿東西：點一個地方，人會自己走過去摸
   const note = page.locator('#note');
   await expect(async () => {
-    for (const x of [60, 130, 200, 270, 340]) await page.mouse.click(x, 330);
-    await expect(note).toBeVisible({ timeout: 100 });
-  }).toPass({ timeout: 30_000 });
+    for (const x of [130, 260]) {
+      await page.mouse.click(x, 330);
+      await expect(note).toBeVisible({ timeout: 4000 });
+    }
+  }).toPass({ timeout: 60_000 });
   await page.locator('#open-settings').click();
   await page.locator('label:has(#voice-off)').click();
   await expect(page.locator('#voice-off')).toBeChecked();
@@ -85,5 +87,26 @@ test('站起來、走動、摸東西、關掉說話聲音，再坐回來', async
   await page.locator('#look').click();
   await expect(page.locator('#bar')).toBeVisible();
   await expect(page.locator('.pick').first()).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('走動時跳、蹲下、做動作，再偷一把瓜子', async ({ page }) => {
+  const problems = collectProblems(page);
+  await open(page);
+  await page.locator('#look').click();
+  await page.locator('#jump').click();
+  await page.locator('#crouch').click();
+  const talk = page.locator('#talk');
+  await page.locator('#act').click();
+  await talk.getByRole('button', { name: '揮手' }).click();
+  await expect(talk).toBeHidden();
+  // 點阿舅，人會自己走過去
+  const note = page.locator('#note');
+  const steal = talk.getByRole('button', { name: '偷拿瓜子' });
+  await page.waitForTimeout(3000);
+  await page.mouse.click(237, 420);
+  await expect(steal).toBeVisible({ timeout: 90_000 });
+  await steal.click();
+  await expect(note).toHaveText(/瓜子/);
   expect(problems).toEqual([]);
 });

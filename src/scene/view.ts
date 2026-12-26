@@ -30,7 +30,7 @@ interface Subject {
 const SUBJECTS: Record<ViewMode, Subject> = {
   seat: { high: -18, low: -66, side: 0.43 },
   title: { high: -16, low: -70, side: 0.52 },
-  walk: { high: 24, low: -44, side: 0.46 },
+  walk: { high: 14, low: -42, side: 0.42 },
 };
 /** 橫拿手機很矮：桌子靠自己這邊可以少看一點，但家人的表情一定要看得到 */
 const SHORT = { free: 300, subject: { high: -13, low: -57, side: 0.43 } };

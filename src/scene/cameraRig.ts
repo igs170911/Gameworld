@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { roomBehind } from './follow';
 import type { Insets, ViewMode } from './view';
 import { EYE, frameView, radians } from './view';
 import { Walker } from './walker';
@@ -12,15 +13,23 @@ const REACH = {
 } as const;
 /** 說話時臉放在畫面上半部，下面留給選項 */
 const LOW = 0.32;
+const LOOK_DOWN = -0.3;
+/** 站著跟人說話時鏡頭轉到斜後方，才不會被自己的背擋住 */
+const ASIDE = 0.75;
 /** 站起來要幾秒，那段時間動多慢 */
 const RISE = 1.4;
 const PACE = { rising: 2.8, walking: 7 } as const;
-const SOFA_YAW = radians(-80);
+/** 坐沙發時鏡頭在前面，看得到自己 */
+const SOFA_YAW = radians(62);
+/** 走動時鏡頭離頭多遠、往右肩偏多少 */
+const BEHIND = { distance: 15, shoulder: 2.4, skin: 0.4 } as const;
 
 /** 眼睛：坐著轉頭，或站起來走動 */
 export class CameraRig {
   readonly camera = new THREE.PerspectiveCamera(50, 1, 0.4, 70);
   readonly walker = new Walker();
+  /** 正在做要站好的動作 */
+  frozen = false;
   private mode: ViewMode = 'title';
   private size = { width: 1, height: 1 };
   private insets = NONE;
@@ -30,7 +39,13 @@ export class CameraRig {
   private push = { ahead: 0, aside: 0 };
   /** 正在站起來或坐下：慢慢來，不要瞬間移動 */
   private rising = 0;
-  private readonly now = { yaw: 0, pitch: this.framing.pitch, spread: this.framing.spread };
+  private readonly now = {
+    yaw: 0,
+    pitch: this.framing.pitch,
+    spread: this.framing.spread,
+    behind: 0,
+    head: new THREE.Vector3(...EYE),
+  };
 
   constructor() {
     this.camera.position.set(...EYE);
@@ -71,13 +86,16 @@ export class CameraRig {
 
   /** 轉過去看著某個點，跟人說話時用 */
   face(x: number, y: number, z: number): void {
-    const { at, height } = this.walker;
+    const { at, head: height } = this.walker;
     const [dx, dz] = [x - at.x, z - at.z];
-    const turn = Math.atan2(-dx, -dz) - this.yaw;
+    const aside = this.mode === 'walk' ? ASIDE : 0;
+    const turn = Math.atan2(-dx, -dz) + aside - this.yaw;
     this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn));
     const pitch = Math.atan2(y - height, Math.hypot(dx, dz)) - LOW * this.framing.spread;
     const { up, down } = REACH[this.mode];
-    this.tilt = THREE.MathUtils.clamp(pitch - this.framing.pitch, -down, up);
+    // 鏡頭在身後，往下看太多會飛到天花板
+    const level = this.mode === 'walk' ? Math.max(pitch, LOOK_DOWN) : pitch;
+    this.tilt = THREE.MathUtils.clamp(level - this.framing.pitch, -down, up);
   }
 
   /** 手指拖多少，畫面就跟著移多少 */
@@ -91,18 +109,37 @@ export class CameraRig {
 
   update(dt: number): void {
     const { now, framing, camera, walker } = this;
-    if (this.mode === 'walk') walker.step(this.push.ahead, this.push.aside, now.yaw, dt);
+    if (this.mode === 'walk' && !this.frozen)
+      walker.step(this.push.ahead, this.push.aside, now.yaw, dt);
     this.rising = Math.max(0, this.rising - dt);
     const ease = 1 - Math.exp(-dt * (this.rising > 0 ? PACE.rising : PACE.walking));
     now.yaw += (this.yaw - now.yaw) * ease;
     now.pitch += (framing.pitch + this.tilt - now.pitch) * ease;
     now.spread += (framing.spread - now.spread) * ease;
-    const { x, z } = walker.at;
-    camera.position.lerp(new THREE.Vector3(x, walker.height, z), ease);
+    now.head.lerp(new THREE.Vector3(walker.at.x, walker.head, walker.at.z), ease);
+    now.behind += ((this.mode === 'walk' ? 1 : 0) - now.behind) * ease;
     camera.rotation.set(now.pitch, now.yaw, 0);
+    this.stepBack(now.behind);
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(now.spread));
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+  }
+
+  /** 頭現在在哪：家人會看著這裡 */
+  get head(): THREE.Vector3 {
+    return this.now.head;
+  }
+
+  /** 鏡頭從頭的位置往後退，碰到牆就靠近一點 */
+  private stepBack(share: number): void {
+    const { camera, now } = this;
+    const right = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation);
+    const back = new THREE.Vector3(0, 0, 1).applyEuler(camera.rotation);
+    const { distance, shoulder, skin } = BEHIND;
+    const aside = roomBehind(now.head, right, shoulder * share);
+    const start = now.head.clone().addScaledVector(right, aside);
+    const far = Math.max(0, roomBehind(start, back, distance * share + skin) - skin * share);
+    camera.position.copy(start).addScaledVector(back, far);
   }
 
   private frame(): void {

@@ -39,6 +39,10 @@ const MOODS: Record<Topic, Remark['mood']> = {
   tea: 'laugh',
   gift: 'laugh',
   greet: 'laugh',
+  caught: 'surprise',
+  robbed: 'worry',
+  hit: 'surprise',
+  show: 'laugh',
 };
 /** 平常的牌，多常會有人開口。一直講會很吵 */
 const CHANCE = {

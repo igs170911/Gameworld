@@ -16,7 +16,9 @@ import { Speaker } from '../ui/speaker';
 import { wireStick } from '../ui/stick';
 import { Voice } from '../ui/voice';
 import { Controller } from './controller';
+import { Deeds } from './deeds';
 import { Family } from './family';
+import { wireMoves } from './moves';
 import { wireCanvas } from './pointer';
 import { Roam } from './roam';
 import type { Settings } from './storage';
@@ -94,6 +96,18 @@ function runLoop(stage: Stage, controller: Controller, roam: Roam): void {
   requestAnimationFrame(frame);
 }
 
+/** 都準備好了，開始鈕才能按 */
+function wirePlay(resuming: boolean, start: () => void): void {
+  const play = find('play') as HTMLButtonElement;
+  play.disabled = false;
+  play.textContent = resuming ? '繼續玩' : '開始玩';
+  play.addEventListener('click', () => {
+    closeSheet('title');
+    document.body.classList.add('playing');
+    start();
+  });
+}
+
 async function boot(): Promise<void> {
   const [home] = await Promise.all([Home.load('livingRoom'), waitForFont()]);
   const atlas = await drawAtlas(ZODIAC);
@@ -108,7 +122,11 @@ async function boot(): Promise<void> {
   const music = new Music(speaker);
   const family = new Family(stage, voice);
   const controller = new Controller(table, stage, sound, family);
-  const roam = new Roam(stage, sound, family, new Talk(sound, family));
+  const deeds = new Deeds(stage, sound, family, (move) => {
+    controller.settle(move);
+  });
+  const roam = new Roam(stage, sound, new Talk(sound, family), deeds);
+  wireMoves({ stage, sound, roam, deeds });
   wireSheets();
   wireSettingsTo(table, { sound, voice, music });
   wireTop(controller, roam);
@@ -118,17 +136,14 @@ async function boot(): Promise<void> {
   });
   controller.resize();
   runLoop(stage, controller, roam);
-  const play = find('play') as HTMLButtonElement;
-  play.disabled = false;
-  play.textContent = saved ? '繼續玩' : '開始玩';
-  play.addEventListener('click', () => {
+  wirePlay(saved !== null, () => {
     sound.unlock();
-    closeSheet('title');
     music.start();
-    document.body.classList.add('playing');
     stage.setMode('seat');
     stage.setHandVisible(true);
     controller.start();
+    // 下載不到就看不到自己，其他照常
+    stage.me.invite().catch(() => undefined);
   });
 }
 

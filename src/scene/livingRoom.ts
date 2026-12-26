@@ -3,7 +3,7 @@ import eyesUrl from './assets/eyes.webp';
 import floorUrl from './assets/floor.webp';
 import furnitureUrl from './assets/furniture.webp';
 import grainUrl from './assets/grain.webp';
-import hairUrl from './assets/hair.webp';
+import wigUrl from './assets/wig.webp';
 import leafUrl from './assets/leaf.webp';
 import marketUrl from './assets/market.webp';
 import nightUrl from './assets/night.webp';
@@ -26,7 +26,7 @@ export const LIVING_ROOM: Place = {
     floor: floorUrl,
     furniture: furnitureUrl,
     grain: grainUrl,
-    hair: hairUrl,
+    wig: wigUrl,
     leaf: leafUrl,
     market: marketUrl,
     night: nightUrl,

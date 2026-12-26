@@ -31,12 +31,14 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 
 - `src/scene/assets/*.bin`：模型（壓縮過），由 `src/scene/bundle.ts` 讀取。人物另外帶五種表情的位移。
 - `src/scene/assets/*.webp`：算好光影的貼圖。
-- 頭髮和葉子是一片片透明貼圖，光影記在頂點上（`hair.webp`、`leaf.webp`）。
+- 頭髮（`wig.webp`）和葉子（`leaf.webp`）的貼圖有鏤空；葉子重複用同一張圖，光影記在頂點上。
+- `src/scene/player/`：走動時看得到的你。模型、骨架和真人錄下來的動作包成一份，開始玩了才下載。`performer.ts` 決定現在播哪個動作，`carry.ts` 管拿在手上和丟出去的東西。
 - `src/scene/atmosphere.ts`：燈暈、光束、飄在空中的灰塵。
 - `src/scene/things.ts`：每樣能摸的東西叫什麼名字；`toys.ts` 決定怎麼動，`src/app/touches.ts` 決定寫什麼字、發什麼聲音。
 - `src/ui/assets/sounds.mp3`、`voices.mp3`：音效和音樂一包、語音一包，`audio.json` 是目錄（`src/ui/clips.ts`）。語音等開始玩了才下載。
 - `src/app/lines.json`：家人的台詞。每句都有錄音，改了字要重錄，測試會檢查有沒有漏。
 - `src/app/offers.ts`：你可以跟每個家人說什麼。
+- `src/app/mischief.ts`：偷東西會不會被抓、賠多少。`deeds.ts` 負責演出來，`moves.ts` 是跳、蹲、丟的按鈕和按鍵（空白鍵、C、F，按住 Shift 用跑的）。
 
 ## 加一個新地方
 
@@ -47,6 +49,7 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 素材：
 
 - 人物、衣服、眼鏡：[MakeHuman 社群素材](https://github.com/makehumancommunity)（CC0）。
+- 你的動作：[CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu)（可自由使用）。
 - 木頭、牆面、布料的材質，還有電視、沙發、花瓶等家具：[Poly Haven](https://polyhaven.com)（CC0）。
 - 春聯和月曆的字：[霞鶩文楷 TC](https://github.com/lxgw/LxgwWenKaiTC)（OFL）。
 - 老照片、窗外夜景、電視畫面是 AI 產的圖（Z-Image），照片裡的人都不存在。

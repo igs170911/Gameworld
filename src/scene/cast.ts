@@ -8,7 +8,7 @@ const BLINK_TIME = 0.2;
 const MOOD_TIME = 3;
 const TURN_LIMIT = 1.05;
 
-interface Spot3 {
+export interface Spot3 {
   readonly x: number;
   readonly y: number;
   readonly z: number;

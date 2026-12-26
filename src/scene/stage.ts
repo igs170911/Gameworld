@@ -13,6 +13,8 @@ import type { Home } from './home';
 import type { Pose } from './layout';
 import { layoutTable } from './layout';
 import { addLights } from './lights';
+import type { Aim } from './presence';
+import { Presence, REACH } from './presence';
 import { Quality } from './quality';
 import type { Touch } from './things';
 import { thingOf } from './things';
@@ -21,8 +23,6 @@ import type { Insets, ViewMode } from './view';
 
 const DECK: Pose = { at: [0, 0.6, 0], turn: [Math.PI / 2, 0, 0], scale: 0.95 };
 const MAX_DT = 0.05;
-/** 走路時，離多遠以內的東西會跳出按鈕 */
-const REACH = 11;
 const TAG_HEIGHT = 2.9;
 
 /** 點到什麼：家裡的東西、某個人、別人的牌，或走過去的地板 */
@@ -47,6 +47,8 @@ export class Stage {
   private readonly atmosphere = new Atmosphere();
   private readonly clock = new THREE.Timer();
   private readonly ray = new THREE.Raycaster();
+  /** 走動時的你 */
+  readonly me: Presence;
   private secrets: ReadonlySet<CardId> = new Set();
   private showHand = false;
 
@@ -67,6 +69,7 @@ export class Stage {
     this.table = new CardField(map, cardCount);
     this.hand = new HandView(map, cardCount);
     this.toys = new Toys(home);
+    this.me = new Presence(this.scene, this.rig, home);
     this.scene.add(home.group, this.table.mesh, this.confetti.group, this.toys.fireworks.points);
     this.scene.add(this.atmosphere.group);
   }
@@ -128,16 +131,21 @@ export class Stage {
     this.home.actors.find((actor) => actor.seat === seat)?.talk(seconds);
   }
 
+  /** 這個畫面位置是什麼；x 和 y 是 0 到 1 */
+  aim(x: number, y: number): Aim | null {
+    this.ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), this.rig.camera);
+    const solid = this.home.hit(this.ray);
+    return solid && { part: solid.object.name, x: solid.point.x, z: solid.point.z };
+  }
+
   /** 點畫面；x 和 y 是 0 到 1 */
-  tap(x: number, y: number, walking: boolean): Tap | null {
+  tap(x: number, y: number): Tap | null {
     this.ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), this.rig.camera);
     const solid = this.home.hit(this.ray);
     const card = this.cardAhead(solid?.distance ?? Infinity);
     if (card !== null) return this.secrets.has(card) ? { thing: 'peek' } : null;
     if (!solid) return null;
-    const { name } = solid.object;
-    if (name === 'floor' && walking) this.rig.walker.walkTo(solid.point);
-    return this.reach(name);
+    return this.reach(solid.object.name);
   }
 
   /** 這個零件是哪個家人；不是人就是 null */
@@ -160,15 +168,23 @@ export class Stage {
 
   /** 摸某個零件 */
   private touch(part: string): Touch | null {
-    const touched = this.toys.touch(part, this.rig.camera.position);
-    if (touched?.thing === 'sofa') this.rig.restOnSofa();
+    const touched = this.toys.touch(part, this.rig.head);
+    if (touched?.thing === 'sofa') this.me.rest();
     return touched;
+  }
+
+  /** 你是不是在這個人背後 */
+  behind(seat: Seat): boolean {
+    const actor = this.home.actors.find((a) => a.seat === seat);
+    return actor !== undefined && this.me.behind(actor);
   }
 
   /** 跟這個人說話時看著他；坐著打牌就不轉頭 */
   face(seat: Seat): void {
     const actor = this.home.actors.find((a) => a.seat === seat);
-    if (actor) this.rig.face(actor.neck.x, actor.neck.y, actor.neck.z);
+    if (!actor) return;
+    this.rig.face(actor.neck.x, actor.neck.y, actor.neck.z);
+    this.rig.walker.turnTo(actor.neck);
   }
 
   /** 手摸得到的東西：先看正前方，再看旁邊有沒有人。給走路時的按鈕用 */
@@ -176,10 +192,11 @@ export class Stage {
     this.ray.setFromCamera(new THREE.Vector2(0, -0.1), this.rig.camera);
     const solid = this.home.hit(this.ray);
     const { name } = solid?.object ?? {};
-    const near = name !== undefined && (solid?.distance ?? Infinity) < REACH;
-    if (near && (thingOf(name) || this.seatOf(name) !== null)) return name;
     const { x, z } = this.rig.walker.at;
-    return nearestPerson(this.home.actors, { x, z, yaw: this.rig.camera.rotation.y });
+    const away = solid ? Math.hypot(solid.point.x - x, solid.point.z - z) : Infinity;
+    if (name !== undefined && away < REACH && (thingOf(name) || this.seatOf(name) !== null))
+      return name;
+    return nearestPerson(this.home.actors, { x, z, yaw: this.rig.walker.heading + Math.PI });
   }
 
   render(milliseconds: number): void {
@@ -194,13 +211,17 @@ export class Stage {
     this.renderer.render(this.hand.scene, this.hand.camera);
   }
 
-  /** 家人看著走動的你；你坐著就看牌 */
+  /** 家人看著走動的你；你坐著、或蹲在背後就沒發現 */
   watch(walking: boolean): void {
-    for (const actor of this.home.actors) actor.lookAt(walking ? this.rig.camera.position : null);
+    for (const actor of this.home.actors) {
+      const sneaking = this.me.posture === 'crouch' && this.me.behind(actor);
+      actor.lookAt(walking && !sneaking ? this.rig.head : null);
+    }
   }
 
   private animate(time: number, dt: number): void {
     this.rig.update(dt);
+    this.me.update(dt);
     this.table.update(dt);
     this.hand.update(dt);
     this.confetti.update(dt);

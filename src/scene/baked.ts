@@ -23,7 +23,7 @@ varying vec2 vPicture;
 varying vec2 vShine;
 varying vec3 vNormalWorld;
 varying vec3 vWorld;
-#ifdef CUTOUT
+#ifdef LEAF
 attribute vec3 glow;
 varying vec3 vGlow;
 #endif
@@ -42,7 +42,7 @@ void main() {
 #endif
   vPicture = uv;
   vShine = shine.xy;
-#ifdef CUTOUT
+#ifdef LEAF
   vGlow = glow;
 #endif
   vNormalWorld = normalize(mat3(modelMatrix) * facing);
@@ -62,16 +62,18 @@ vec3 mirrored(vec3 ray) {
   return vWorld + ray * min(far.x, min(far.y, far.z)) - SEEN_FROM;
 }`;
 
-/** 頭髮和葉子：貼圖只有髮束的形狀，光影在頂點上，再補吊燈照出來的光澤 */
+/** 頭髮和葉子有鏤空：邊緣收乾淨，再補吊燈照出來的光澤 */
 const CUTOUT = `
   float width = max(fwidth(color.a), 0.0001);
   color.a = clamp((color.a - 0.38) / width + 0.5, 0.0, 1.0);
   if (color.a < 0.02) discard;
-  vec3 lit = pow(vGlow, vec3(2.2));
-  color.rgb *= lit * SPREAD;
+#ifdef LEAF
+  // 葉子重複用同一張圖，光影記在頂點上
+  color.rgb *= pow(vGlow, vec3(2.2)) * SPREAD;
+#endif
   vec3 halfway = normalize(normalize(LAMP - vWorld) + toEye);
   float sheen = pow(saturate(dot(facing, halfway)), 26.0);
-  color.rgb += sheen * SHEEN * (0.03 + lit) * texture2D(picture, vPicture).r;`;
+  color.rgb += sheen * SHEEN * (0.02 + color.rgb);`;
 
 /** 光影已經畫在貼圖上，這裡只補會隨視角變的反光 */
 const fragmentShader = `
@@ -84,7 +86,7 @@ uniform sampler2D picture;
 uniform sampler2D surroundings;
 uniform sampler2D tile;
 uniform sampler2D grain;
-#ifdef CUTOUT
+#ifdef LEAF
 varying vec3 vGlow;
 #endif
 ${ROOM}
@@ -123,8 +125,8 @@ void main() {
 
 /** SPREAD：貼圖平均亮度的倒數；SHEEN：光澤多強 */
 const CUTOUTS = {
-  hair: { CUTOUT: '', SPREAD: '2.4', SHEEN: '0.8' },
-  leaf: { CUTOUT: '', SPREAD: '2.86', SHEEN: '0.5' },
+  wig: { CUTOUT: '', SHEEN: '0.7' },
+  leaf: { CUTOUT: '', LEAF: '', SPREAD: '2.86', SHEEN: '0.5' },
 } as const;
 
 type Uniforms = Record<string, THREE.IUniform>;
@@ -134,7 +136,7 @@ export interface Look {
   readonly surroundings: THREE.Texture;
   readonly tile?: THREE.Texture;
   readonly grain?: THREE.Texture;
-  readonly cutout?: 'hair' | 'leaf';
+  readonly cutout?: 'wig' | 'leaf';
   readonly veil?: boolean;
   readonly person?: Uniforms;
 }
