@@ -3,37 +3,32 @@ import { DEFAULT_RULES, KINDS } from '../rules/config';
 import type { CardId, Game, Seat } from '../rules/types';
 import { CameraRig } from './cameraRig';
 import { CardField } from './cardField';
-import { Quality } from './quality';
+import type { Mood } from './cast';
 import { Confetti } from './celebration';
-import { Faces, headAt, HEAD_SIZE, HEADS } from './faces';
 import type { HandArea } from './handLayout';
 import { HandView } from './handView';
+import type { Home } from './home';
 import type { Pose } from './layout';
 import { layoutTable } from './layout';
-import type { Pictures } from './panorama';
-import { Panorama } from './panorama';
-import { buildTabletop } from './tabletop';
+import { addLights } from './lights';
+import { Quality } from './quality';
+import type { Touch } from './toys';
+import { thingOf, Toys } from './toys';
 import type { Insets, ViewMode } from './view';
-import { anglesOf, direction, EYE } from './view';
 
 const DECK: Pose = { at: [0, 0.6, 0], turn: [Math.PI / 2, 0, 0], scale: 0.95 };
 const MAX_DT = 0.05;
-const WINNER_SMILE = 8;
+/** 走路時，離多遠以內的東西會跳出按鈕 */
+const REACH = 11;
+const TAG_HEIGHT = 2.9;
 
-function addLights(scene: THREE.Scene): THREE.Light {
-  const lamp = new THREE.SpotLight('#ffe3bd', 620, 60, 0.5, 0.5);
-  // 跟環景圖裡的主燈同一個位置，影子方向才會一致
-  lamp.position.set(3.8, 17.2, 2.5);
-  lamp.target.position.set(0, 0, -1);
-  lamp.castShadow = true;
-  lamp.shadow.mapSize.set(2048, 2048);
-  lamp.shadow.bias = -0.0004;
-  lamp.shadow.normalBias = 0.03;
-  lamp.shadow.radius = 5;
-  lamp.shadow.camera.near = 6;
-  lamp.shadow.camera.far = 40;
-  scene.add(lamp, lamp.target, new THREE.HemisphereLight('#ffeed6', '#8a3a28', 1.5));
-  return lamp;
+/** 點到什麼：家裡的東西、某個人、別人的牌，或走過去的地板 */
+export type Tap = Touch | { readonly thing: 'person'; readonly seat: Seat } | { thing: 'peek' };
+export interface ScreenPoint {
+  readonly x: number;
+  readonly y: number;
+  /** 在鏡頭後面，看不到 */
+  readonly behind: boolean;
 }
 
 /** 整個 3D 畫面。只吃牌局狀態，不會自己改牌局 */
@@ -44,13 +39,18 @@ export class Stage {
   private readonly rig = new CameraRig();
   private readonly table: CardField;
   private readonly hand: HandView;
-  private readonly faces = new Faces();
-  private readonly room: Panorama;
+  private readonly toys: Toys;
   private readonly confetti = new Confetti();
   private readonly clock = new THREE.Timer();
+  private readonly ray = new THREE.Raycaster();
+  private secrets: ReadonlySet<CardId> = new Set();
   private showHand = false;
 
-  constructor(canvas: HTMLCanvasElement, atlas: HTMLCanvasElement, pictures: Pictures) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    atlas: HTMLCanvasElement,
+    private readonly home: Home,
+  ) {
     const cardCount = DEFAULT_RULES.copies * KINDS;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -62,15 +62,16 @@ export class Stage {
     map.anisotropy = 8;
     this.table = new CardField(map, cardCount);
     this.hand = new HandView(map, cardCount);
-    this.room = new Panorama(pictures, this.faces);
-    this.scene.add(this.room.mesh, buildTabletop(), this.table.mesh, this.confetti.group);
+    this.toys = new Toys(home);
+    this.scene.add(home.group, this.table.mesh, this.confetti.group, this.toys.fireworks.points);
   }
 
   /** 換到新的牌局狀態；fresh 代表剛發牌，整副牌從桌子中間發出去 */
   sync(game: Game, fresh: boolean): void {
     const poses = layoutTable(game);
-    if (game.phase.name === 'over' && game.phase.result.winner !== null)
-      this.faces.cheer(game.phase.result.winner, WINNER_SMILE);
+    const hidden = game.phase.name === 'over' ? [] : game.players.slice(1).flatMap((p) => p.hand);
+    this.secrets = new Set(hidden);
+    this.table.conceal(this.secrets);
     if (fresh)
       this.table.moveTo(poses, { duration: 0.5, stagger: 0.007, arc: 0.12, startAt: DECK });
     else this.table.moveTo(poses, { duration: 0.42, arc: 0.18 });
@@ -96,34 +97,67 @@ export class Stage {
     this.rig.drag(dx, dy);
   }
 
+  steer(ahead: number, aside: number): void {
+    this.rig.steer(ahead, aside);
+  }
+
   resize(width: number, height: number, insets: Insets): void {
     this.renderer.setSize(width, height, false);
     this.rig.resize(width, height, insets);
     this.hand.resize(width, height);
   }
 
-  /** 名牌在畫面上的位置，0 到 1 */
-  tagPoint(seat: Seat): { x: number; y: number } {
-    const head = HEADS[seat - 1] ?? HEADS[1];
-    const above = direction(head.lon, head.lat + HEAD_SIZE.height * 0.42);
-    const point = new THREE.Vector3(...above).add(new THREE.Vector3(...EYE));
+  /** 某個人頭頂在畫面上的位置，0 到 1，放名牌和對話泡泡 */
+  tagPoint(seat: Seat): ScreenPoint {
+    const spot = this.home.actors.find((actor) => actor.seat === seat)?.neck;
+    const point = new THREE.Vector3(spot?.x, (spot?.y ?? 0) + TAG_HEIGHT, spot?.z);
     point.project(this.rig.camera);
-    return { x: (point.x + 1) / 2, y: (1 - point.y) / 2 };
+    return { x: (point.x + 1) / 2, y: (1 - point.y) / 2, behind: point.z > 1 };
   }
 
-  /** 讓某個人笑一下 */
-  cheer(seat: Seat): void {
-    this.faces.cheer(seat);
+  feel(seat: Seat, mood: Mood, seconds?: number): void {
+    this.home.actors.find((actor) => actor.seat === seat)?.feel(mood, seconds);
   }
 
-  /** 點一下場景，x 和 y 是 0 到 1；點到人，他會對你笑，並回傳 true */
-  tap(x: number, y: number): boolean {
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), this.rig.camera);
-    const { x: dx, y: dy, z: dz } = ray.ray.direction;
-    const seat = headAt(...anglesOf([dx, dy, dz]));
-    if (seat !== null) this.faces.cheer(seat);
-    return seat !== null;
+  talk(seat: Seat, seconds: number): void {
+    this.home.actors.find((actor) => actor.seat === seat)?.talk(seconds);
+  }
+
+  /** 點畫面；x 和 y 是 0 到 1 */
+  tap(x: number, y: number, walking: boolean): Tap | null {
+    this.ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), this.rig.camera);
+    const solid = this.home.hit(this.ray);
+    const card = this.cardAhead(solid?.distance ?? Infinity);
+    if (card !== null) return this.secrets.has(card) ? { thing: 'peek' } : null;
+    if (!solid) return null;
+    const { name } = solid.object;
+    const actor = this.home.actors.find((a) => a.name === name);
+    if (actor) return { thing: 'person', seat: actor.seat };
+    if (name === 'floor' && walking) this.rig.walker.walkTo(solid.point);
+    return this.touch(name);
+  }
+
+  /** 視線最先碰到的牌；被別的東西擋住就不算 */
+  private cardAhead(limit: number): CardId | null {
+    this.table.mesh.computeBoundingSphere();
+    const card = this.ray.intersectObject(this.table.mesh)[0];
+    return card && card.distance < limit ? (card.instanceId ?? null) : null;
+  }
+
+  /** 摸某個零件 */
+  touch(part: string): Touch | null {
+    const touched = this.toys.touch(part, this.rig.camera.position);
+    if (touched?.thing === 'sofa') this.rig.restOnSofa();
+    return touched;
+  }
+
+  /** 正前方、手摸得到的東西，給走路時的按鈕用 */
+  inReach(): string | null {
+    this.ray.setFromCamera(new THREE.Vector2(0, -0.1), this.rig.camera);
+    const solid = this.home.hit(this.ray);
+    if (!solid || solid.distance > REACH) return null;
+    const { name } = solid.object;
+    return thingOf(name) ? name : null;
   }
 
   render(milliseconds: number): void {
@@ -138,12 +172,17 @@ export class Stage {
     this.renderer.render(this.hand.scene, this.hand.camera);
   }
 
+  /** 家人看著走動的你；你坐著就看牌 */
+  watch(walking: boolean): void {
+    for (const actor of this.home.actors) actor.lookAt(walking ? this.rig.camera.position : null);
+  }
+
   private animate(time: number, dt: number): void {
     this.rig.update(dt);
     this.table.update(dt);
     this.hand.update(dt);
     this.confetti.update(dt);
-    this.faces.update(time, dt);
-    this.room.update(time);
+    this.home.update(time, dt);
+    this.toys.update(time, dt);
   }
 }

@@ -6,7 +6,7 @@
     <title>老鼠牌</title>
     <meta
       name="claude:search"
-      content="老鼠牌（十二生肖牌）3D 手機紙牌遊戲：坐在過年的阿嬤家客廳，跟三個電腦扮演的家人輪流抽牌、丟牌、吃牌，湊滿三張或四張一組，最後剩一對就胡牌。復古台味的生肖牌面，可以轉頭看客廳。類似簡化版麻將的傳統牌戲。Zodiac card game, mahjong or rummy style, single player."
+      content="老鼠牌（十二生肖牌）3D 手機紙牌遊戲：坐在過年的阿嬤家客廳，跟三個電腦扮演的家人輪流抽牌、丟牌、吃牌，湊滿三張或四張一組，最後剩一對就胡牌。復古台味的生肖牌面，可以站起來在客廳走動、開電視、吃橘子，家人會講話。類似簡化版麻將的傳統牌戲。Zodiac card game, mahjong or rummy style, single player."
     />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,11 +16,11 @@
     <script type="module" src="/src/app/main.ts"></script>
   </head>
   <body>
-    <canvas id="scene" role="img" aria-label="阿嬤家客廳的牌桌，可以拖曳轉動"></canvas>
+    <canvas id="scene" role="img" aria-label="阿嬤家客廳的牌桌，可以拖曳轉頭、點東西"></canvas>
     <main id="game" inert>
       <header id="top">
         <span id="wall"></span>
-        <button type="button" id="look">看客廳</button>
+        <button type="button" id="look">站起來</button>
         <button type="button" id="open-rules">規則</button>
         <button type="button" id="open-settings">設定</button>
       </header>
@@ -39,6 +39,9 @@
         <div id="hand"></div>
       </section>
     </main>
+    <div id="stick" aria-hidden="true"><div id="knob"></div></div>
+    <button type="button" id="poke" class="btn main" hidden></button>
+    <p id="note" role="status" hidden></p>
     <p id="say-1" class="say" hidden></p>
     <p id="say-2" class="say" hidden></p>
     <p id="say-3" class="say" hidden></p>
@@ -103,10 +106,17 @@
           >
         </fieldset>
         <fieldset>
-          <legend>聲音</legend>
+          <legend>音效</legend>
           <label><input type="radio" id="sound-on" name="sound" value="on" /><span>開</span></label>
           <label
             ><input type="radio" id="sound-off" name="sound" value="off" /><span>關</span></label
+          >
+        </fieldset>
+        <fieldset>
+          <legend>家人說話的聲音</legend>
+          <label><input type="radio" id="voice-on" name="voice" value="on" /><span>開</span></label>
+          <label
+            ><input type="radio" id="voice-off" name="voice" value="off" /><span>關</span></label
           >
         </fieldset>
         <button type="button" id="close-settings" class="btn main">好</button>

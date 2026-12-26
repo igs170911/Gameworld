@@ -69,15 +69,37 @@ function paintSides(geometry: THREE.BufferGeometry): void {
   geometry.setAttribute('front', new THREE.BufferAttribute(front, 1));
 }
 
+/** 馬賽克的顏色只看格子和牌的編號亂數，跟牌面無關，怎麼看都猜不出來 */
+const MOSAIC = `
+#include <map_fragment>
+if (vSecret > 0.5) {
+  vec2 block = floor(vCardUv * vec2(5.0, 7.0));
+  float pick = fract(sin(dot(block + vSeed, vec2(12.9898, 78.233))) * 43758.5453);
+  vec3 ink = pick < 0.3 ? vec3(0.86, 0.74, 0.5) : pick < 0.55 ? vec3(0.35, 0.5, 0.6)
+    : pick < 0.8 ? vec3(0.75, 0.42, 0.25) : vec3(0.3, 0.24, 0.2);
+  diffuseColor.rgb = ink * (0.75 + 0.5 * fract(pick * 7.3));
+}`;
+
 function cardMaterial(map: THREE.Texture, toneMapped: boolean): THREE.Material {
   const material = new THREE.MeshStandardMaterial({ map, roughness: 0.62, toneMapped });
   material.onBeforeCompile = (shader) => {
+    const shared = 'varying float vSecret;\nvarying float vSeed;\nvarying vec2 vCardUv;';
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec2 cell;\nattribute float front;',
+        `#include <common>\nattribute vec2 cell;\nattribute float front;\nattribute float secret;\n${shared}`,
       )
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv += cell * front;');
+      .replace(
+        '#include <uv_vertex>',
+        `#include <uv_vertex>
+vCardUv = uv * vec2(${ATLAS.columns}.0, ${ATLAS.rows}.0);
+vSecret = secret * front;
+vSeed = float(gl_InstanceID);
+vMapUv += cell * front;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${shared}`)
+      .replace('#include <map_fragment>', MOSAIC);
   };
   return material;
 }
@@ -102,6 +124,7 @@ export class CardField {
   readonly mesh: THREE.InstancedMesh;
   private readonly flights = new Map<CardId, Flight>();
   private readonly matrix = new THREE.Matrix4();
+  private readonly secret: THREE.InstancedBufferAttribute;
 
   /** toneMapped 關掉時顏色照原圖，給手牌用 */
   constructor(map: THREE.Texture, count: number, toneMapped = true) {
@@ -111,6 +134,8 @@ export class CardField {
       return origin[i % 2] ?? 0;
     });
     geometry.setAttribute('cell', new THREE.InstancedBufferAttribute(cells, 2));
+    this.secret = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
+    geometry.setAttribute('secret', this.secret);
     this.mesh = new THREE.InstancedMesh(geometry, cardMaterial(map, toneMapped), count);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = true;
@@ -152,8 +177,11 @@ export class CardField {
     }
   }
 
-  poseOf(card: CardId): Pose {
-    return this.flights.get(card)?.pose ?? GONE;
+  /** 這些牌的正面打馬賽克，其他的恢復正常 */
+  conceal(cards: ReadonlySet<CardId>): void {
+    for (let card = 0; card < this.secret.count; card++)
+      this.secret.setX(card, cards.has(card) ? 1 : 0);
+    this.secret.needsUpdate = true;
   }
 
   /** 回傳還有沒有牌在動 */

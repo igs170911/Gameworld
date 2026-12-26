@@ -1,13 +1,17 @@
 import '../ui/style.css';
 import { CARD_FONT, drawAtlas, smallSprite } from '../art/cardAtlas';
 import { ZODIAC } from '../rules/config';
-import { loadPictures } from '../scene/panorama';
+import { Home } from '../scene/home';
 import { Stage } from '../scene/stage';
 import { find } from '../ui/dom';
 import { closeSheet, openSheet, wireSettings, wireSheets } from '../ui/sheets';
 import { Sound } from '../ui/sound';
+import { wireStick } from '../ui/stick';
+import { Voice } from '../ui/voice';
 import { Controller } from './controller';
+import { Family } from './family';
 import { wireCanvas } from './pointer';
+import { Roam } from './roam';
 import { load, save } from './storage';
 import { Table } from './table';
 
@@ -20,13 +24,9 @@ async function waitForFont(): Promise<void> {
   await Promise.race([document.fonts.load(CARD_FONT, text).catch(() => []), timeout]);
 }
 
-function wireTop(controller: Controller, stage: Stage): void {
-  const look = find('look');
-  look.addEventListener('click', () => {
-    const roaming = document.body.classList.toggle('roaming');
-    look.textContent = roaming ? '回座位' : '看客廳';
-    stage.setMode(roaming ? 'room' : 'seat');
-    stage.setHandVisible(!roaming);
+function wireTop(controller: Controller, roam: Roam): void {
+  find('look').addEventListener('click', () => {
+    roam.toggle();
   });
   for (const id of ['open-rules', 'title-rules']) {
     find(id).addEventListener('click', () => {
@@ -41,21 +41,27 @@ function wireTop(controller: Controller, stage: Stage): void {
   });
 }
 
-function wireSettingsTo(table: Table, sound: Sound): void {
+function wireSettingsTo(table: Table, sound: Sound, voice: Voice): void {
+  voice.enabled = table.settings.voice === 'on';
   sound.enabled = table.settings.sound === 'on';
   wireSettings({ ...table.settings }, (key, value) => {
     // 表單選項跟 Settings 一致，見 index.html
     table.settings = { ...table.settings, [key]: value };
     sound.enabled = table.settings.sound === 'on';
+    voice.enabled = table.settings.voice === 'on';
+    if (!voice.enabled) voice.hush();
     save(table.snapshot());
   });
 }
 
-function runLoop(stage: Stage, controller: Controller): void {
+function runLoop(stage: Stage, controller: Controller, roam: Roam): void {
   const frame = (time: number): void => {
     if (!document.hidden) {
       stage.render(time);
-      if (controller.playing) controller.placeTags();
+      if (controller.playing) {
+        controller.placeTags();
+        roam.tick();
+      }
     }
     requestAnimationFrame(frame);
   };
@@ -63,28 +69,37 @@ function runLoop(stage: Stage, controller: Controller): void {
 }
 
 async function boot(): Promise<void> {
-  const [pictures] = await Promise.all([loadPictures(), waitForFont()]);
+  const [home] = await Promise.all([Home.load(), waitForFont()]);
   const atlas = await drawAtlas(ZODIAC);
   document.documentElement.style.setProperty('--cards', `url(${smallSprite(atlas)})`);
   const canvas = find('scene') as HTMLCanvasElement;
-  const stage = new Stage(canvas, atlas, pictures);
+  const stage = new Stage(canvas, atlas, home);
   const saved = load();
   const table = new Table(saved, Math.random);
   const sound = new Sound();
-  const controller = new Controller(table, stage, sound);
+  const voice = new Voice();
+  const family = new Family(stage, voice);
+  const controller = new Controller(table, stage, sound, family);
+  const roam = new Roam(stage, sound, family);
   wireSheets();
-  wireSettingsTo(table, sound);
-  wireTop(controller, stage);
-  wireCanvas(canvas, stage, sound);
+  wireSettingsTo(table, sound, voice);
+  wireTop(controller, roam);
+  wireCanvas(canvas, stage, roam);
+  wireStick((ahead, aside) => {
+    stage.steer(ahead, aside);
+  });
   controller.resize();
-  runLoop(stage, controller);
+  runLoop(stage, controller, roam);
   const play = find('play') as HTMLButtonElement;
   play.disabled = false;
   play.textContent = saved ? '繼續玩' : '開始玩';
   play.addEventListener('click', () => {
     sound.unlock();
     closeSheet('title');
+    voice.unlock();
     document.body.classList.add('playing');
+    stage.setMode('seat');
+    stage.setHandVisible(true);
     controller.start();
   });
 }

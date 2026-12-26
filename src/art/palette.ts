@@ -4,6 +4,7 @@ export const PAPER = '#f4e4bd';
 export const WHITE = '#fdf6e0';
 export const RED = '#c62f1d';
 export const MUSTARD = '#e5a52c';
+export const GOLD_INK = '#ffd98a';
 export const GREEN = '#2f7d5b';
 export const BLUE = '#31668f';
 export const BROWN = '#96552c';

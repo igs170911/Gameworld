@@ -26,6 +26,7 @@ const singleFile = (): Plugin => ({
 
 export default defineConfig({
   base: './',
+  assetsInclude: ['**/*.bin'],
   plugins: [singleFile()],
   build: { target: 'es2022', assetsInlineLimit: 9_000_000, chunkSizeWarningLimit: 9000 },
   test: {
@@ -36,10 +37,10 @@ export default defineConfig({
       include: [
         'src/rules/**',
         'src/ai/**',
-        'src/app/{session,table,narration,resultView,storage}.ts',
+        'src/app/{session,table,narration,resultView,storage,chatter,touches}.ts',
         'src/scene/layout.ts',
         'src/scene/handLayout.ts',
-        'src/scene/{view,faces}.ts',
+        'src/scene/{view,cast,walker}.ts',
       ],
       thresholds: { statements: 95, branches: 90, functions: 95, lines: 95 },
     },

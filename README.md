@@ -27,11 +27,14 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 
 ## 畫面怎麼來的
 
-客廳和三個家人是事先用 Blender Cycles 算好的一張環景圖，貼在眼睛周圍，所以手機只要貼圖，不必即時算光線。紙牌、影子、撒下來的金幣是即時 3D。
+客廳和三個家人是真的 3D 模型，光影事先用 Blender Cycles 算好貼在表面，所以手機不必即時算光線，又能走來走去。紙牌、影子和金幣是即時打光。
 
-- `src/scene/assets/room.webp`：從座位看出去的環景圖，左右各 80 度。
-- `src/scene/assets/faces.webp`：三個人（直欄）平常、閉眼、開心（橫列）的臉，解析度是環景圖的兩倍。
-- `src/scene/view.ts` 的眼睛位置和角度範圍要跟環景圖一致，改了就要重算圖。
+- `src/scene/assets/*.bin`：模型（壓縮過），由 `src/scene/bundle.ts` 讀取。人物另外帶五種表情的位移。
+- `src/scene/assets/*.webp`：算好光影的貼圖。
+- `src/scene/toys.ts`：每樣能摸的東西；加新的東西要在這裡和 `src/app/touches.ts` 各加一筆。
+- `src/app/lines.ts`：家人的台詞，直接改字就好。說話聲音用手機內建語音，沒有音檔。
+
+別人的手牌正面用跟牌面無關的亂數色塊蓋住，走到背後也猜不出來。
 
 素材：人物、衣服、頭髮、眼鏡來自 [MakeHuman 社群素材](https://github.com/makehumancommunity)（CC0）；圖裡的春聯和月曆字型是 [霞鶩文楷 TC](https://github.com/lxgw/LxgwWenKaiTC)（OFL）。其他都是自己做的。
 

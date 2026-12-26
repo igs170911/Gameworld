@@ -34,6 +34,21 @@ export class Sound {
     ]);
   }
 
+  /** 摸家裡東西的小聲音 */
+  make(noise: 'slap' | 'draw' | 'crunch' | 'pour' | 'click' | 'ring' | 'boom'): void {
+    if (noise === 'slap') this.slap();
+    else if (noise === 'draw') this.draw();
+    else if (noise === 'crunch') for (const at of [0, 0.09, 0.2]) this.noise(at, 0.05, 2600, 0.5);
+    else if (noise === 'pour') for (let i = 0; i < 9; i++) this.pour(i);
+    else if (noise === 'click') this.noise(0, 0.03, 2000, 0.6);
+    else if (noise === 'boom') for (const at of [0.1, 1.7, 3.3]) this.noise(at, 0.7, 180, 0.7);
+    else
+      this.tones([
+        { pitch: 988, at: 0, length: 0.2 },
+        { pitch: 1319, at: 0.1, length: 0.35 },
+      ]);
+  }
+
   /** 旋律加一串鞭炮 */
   win(): void {
     this.tones(WIN_TUNE.map((pitch, i) => ({ pitch, at: i * 0.13, length: 0.32 })));
@@ -42,6 +57,10 @@ export class Sound {
 
   lose(): void {
     this.tones([392, 349, 294].map((pitch, i) => ({ pitch, at: i * 0.2, length: 0.34 })));
+  }
+
+  private pour(i: number): void {
+    this.noise(0.3 + i * 0.09, 0.12, 700 + (i % 3) * 260, 0.22);
   }
 
   private tones(notes: readonly Note[], volume = 0.11): void {

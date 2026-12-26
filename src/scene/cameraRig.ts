@@ -1,18 +1,28 @@
 import * as THREE from 'three';
-import type { Framing, Insets, ViewMode } from './view';
-import { EYE, frameView } from './view';
+import type { Insets, ViewMode } from './view';
+import { EYE, frameView, radians } from './view';
+import { Walker } from './walker';
 
 const NONE: Insets = { top: 0, bottom: 0 };
+/** 還能往上、往下、往旁邊轉多少 */
+const REACH = {
+  title: { up: 0.1, down: 0.1, side: 0.6 },
+  seat: { up: 0.9, down: 0.3, side: 2.4 },
+  walk: { up: 1.1, down: 1, side: Infinity },
+} as const;
+const SOFA_YAW = radians(-80);
 
-/** 坐在位子上轉頭看牌桌和客廳；眼睛的位置不動 */
+/** 眼睛：坐著轉頭，或站起來走動 */
 export class CameraRig {
-  readonly camera = new THREE.PerspectiveCamera(50, 1, 0.5, 60);
+  readonly camera = new THREE.PerspectiveCamera(50, 1, 0.4, 70);
+  readonly walker = new Walker();
   private mode: ViewMode = 'title';
   private size = { width: 1, height: 1 };
   private insets = NONE;
-  private framing: Framing = frameView('title', this.size, NONE);
+  private framing = frameView('title', this.size, NONE);
   private yaw = 0;
   private tilt = 0;
+  private push = { ahead: 0, aside: 0 };
   private readonly now = { yaw: 0, pitch: this.framing.pitch, spread: this.framing.spread };
 
   constructor() {
@@ -28,27 +38,47 @@ export class CameraRig {
   }
 
   setMode(mode: ViewMode): void {
+    if (mode === 'walk') this.walker.stand();
+    else this.walker.sit();
     this.mode = mode;
+    this.push = { ahead: 0, aside: 0 };
+    // 走一圈回來，轉最近的方向就好，不要整個人繞回去
+    this.now.yaw = THREE.MathUtils.euclideanModulo(this.now.yaw + Math.PI, Math.PI * 2) - Math.PI;
     this.yaw = 0;
     this.tilt = 0;
     this.frame();
   }
 
+  /** 搖桿：ahead 往前、aside 往右，-1 到 1 */
+  steer(ahead: number, aside: number): void {
+    this.push = { ahead, aside };
+  }
+
+  restOnSofa(): void {
+    this.walker.restOnSofa();
+    this.yaw = SOFA_YAW;
+    this.now.yaw = THREE.MathUtils.euclideanModulo(this.now.yaw + Math.PI, Math.PI * 2) - Math.PI;
+    this.tilt = 0;
+  }
+
   /** 手指拖多少，畫面就跟著移多少 */
   drag(dx: number, dy: number): void {
-    const { yawLimit, up, down, spread } = this.framing;
-    const perPixel = (2 * spread) / this.size.height;
+    const { up, down, side } = REACH[this.mode];
+    const perPixel = (2 * this.framing.spread) / this.size.height;
     const clamp = THREE.MathUtils.clamp;
-    this.yaw = clamp(this.yaw + dx * perPixel, -yawLimit, yawLimit);
+    this.yaw = clamp(this.yaw + dx * perPixel, -side, side);
     this.tilt = clamp(this.tilt + dy * perPixel, -down, up);
   }
 
   update(dt: number): void {
-    const ease = 1 - Math.exp(-dt * 5);
-    const { now, framing, camera } = this;
+    const { now, framing, camera, walker } = this;
+    if (this.mode === 'walk') walker.step(this.push.ahead, this.push.aside, now.yaw, dt);
+    const ease = 1 - Math.exp(-dt * 7);
     now.yaw += (this.yaw - now.yaw) * ease;
     now.pitch += (framing.pitch + this.tilt - now.pitch) * ease;
     now.spread += (framing.spread - now.spread) * ease;
+    const { x, z } = walker.at;
+    camera.position.lerp(new THREE.Vector3(x, walker.height, z), 1 - Math.exp(-dt * 6));
     camera.rotation.set(now.pitch, now.yaw, 0);
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(now.spread));
     camera.updateProjectionMatrix();

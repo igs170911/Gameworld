@@ -1,10 +1,10 @@
 import type { Stage } from '../scene/stage';
-import type { Sound } from '../ui/sound';
+import type { Roam } from './roam';
 
 const TAP_LIMIT = 8;
 
-/** 拖曳轉頭，輕點家人他會笑 */
-export function wireCanvas(canvas: HTMLCanvasElement, stage: Stage, sound: Sound): void {
+/** 拖曳轉頭，輕點就是摸東西、跟家人說話，或走過去 */
+export function wireCanvas(canvas: HTMLCanvasElement, stage: Stage, roam: Roam): void {
   let last: { x: number; y: number } | null = null;
   let travelled = 0;
   canvas.addEventListener('pointerdown', (event) => {
@@ -23,7 +23,7 @@ export function wireCanvas(canvas: HTMLCanvasElement, stage: Stage, sound: Sound
     last = null;
     if (travelled > TAP_LIMIT) return;
     const { innerWidth, innerHeight } = window;
-    if (stage.tap(event.clientX / innerWidth, event.clientY / innerHeight)) sound.slap();
+    roam.tap(event.clientX / innerWidth, event.clientY / innerHeight);
   });
   canvas.addEventListener('pointercancel', () => {
     last = null;

@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { MUSTARD, RED } from '../art/palette';
 
 const COINS = 90;
+const SPARKS = 72;
+const BURSTS_EACH = 6;
+const BURSTS = ['#ffd45e', '#ff7a6b', '#8fe0c0', '#ffb3d9'] as const;
 
 interface Piece {
   readonly position: THREE.Vector3;
@@ -65,5 +68,58 @@ export class Confetti {
       this.meshes[i % 2]?.setMatrixAt(Math.floor(i / 2), matrix);
     });
     for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** 窗外的煙火。點窗戶就放一陣子 */
+export class Fireworks {
+  readonly points: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+  private readonly directions: THREE.Vector2[];
+  private age = 0;
+  private left = 0;
+
+  constructor() {
+    this.directions = Array.from({ length: SPARKS }, (_, i) => {
+      const ring = 0.5 + (i % 3) * 0.4;
+      return new THREE.Vector2(Math.cos(i * 2.4) * ring, Math.sin(i * 2.4) * ring);
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPARKS * 3), 3));
+    const material = new THREE.PointsMaterial({
+      size: 0.3,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    });
+    this.points = new THREE.Points(geometry, material);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+  }
+
+  start(): void {
+    this.left = BURSTS_EACH;
+    this.launch();
+  }
+
+  update(dt: number): void {
+    if (!this.points.visible) return;
+    this.age += dt;
+    if (this.age > 1.6) this.launch();
+    const spread = 2.4 * (1 - Math.exp(-this.age * 3));
+    const position = this.points.geometry.getAttribute('position');
+    this.directions.forEach((d, i) => {
+      position.setXYZ(i, d.x * spread, d.y * spread - this.age * this.age * 0.5, 0);
+    });
+    position.needsUpdate = true;
+    this.points.material.opacity = Math.max(0, 1 - this.age / 1.5);
+  }
+
+  private launch(): void {
+    this.points.visible = this.left > 0;
+    this.left--;
+    this.age = 0;
+    this.points.position.set((Math.random() - 0.5) * 7, 7.5 + Math.random() * 3.5, -27);
+    this.points.material.color.set(BURSTS[this.left % BURSTS.length] ?? MUSTARD);
   }
 }

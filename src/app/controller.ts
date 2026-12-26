@@ -2,9 +2,11 @@ import type { CardId, Game } from '../rules/types';
 import { layoutHand } from '../scene/handLayout';
 import type { Stage } from '../scene/stage';
 import { find } from '../ui/dom';
-import { placeTag, renderBar, renderHand, renderTag, say } from '../ui/hud';
+import { placeTag, renderBar, renderHand, renderTag } from '../ui/hud';
 import { showResult } from '../ui/sheets';
 import type { Sound } from '../ui/sound';
+import { remarkOnScores, remarksOn, someone, speak } from './chatter';
+import type { Family } from './family';
 import type { ActionId, Happening } from './narration';
 import { describeWaits, handOrder, nameOf, narrate, whatHappened, zodiacOf } from './narration';
 import { viewResult } from './resultView';
@@ -14,14 +16,8 @@ import { ME } from './table';
 
 const PACE = { slow: 1500, normal: 950, fast: 450 } as const;
 const DEAL_TIME = 1300;
-const RESULT_WAIT = 2600;
-const LINES: Partial<Record<Happening, readonly string[]>> = {
-  eat3: ['這張我要！', '吃！', '剛好欠這張'],
-  eat4: ['四張啦！', '整組收走'],
-  hidden: ['暗槓！', '嘿嘿，暗槓'],
-  added: ['再補一張！'],
-  win: ['胡啦！'],
-};
+const RESULT_WAIT = 4200;
+const PATIENCE = 14_000;
 
 /** 把牌局、3D 畫面、按鈕和聲音接起來，並控制節奏 */
 export class Controller {
@@ -32,17 +28,18 @@ export class Controller {
     private readonly table: Table,
     private readonly stage: Stage,
     private readonly sound: Sound,
+    private readonly family: Family,
   ) {}
 
   /** 開始或接著玩 */
   start(): void {
     this.playing = true;
-    this.stage.setMode('seat');
-    this.stage.setHandVisible(true);
     this.resize();
     this.stage.sync(this.table.game, true);
     this.refresh();
     this.schedule(DEAL_TIME);
+    const remark = remarkOnScores(this.table.scores, Math.random);
+    if (remark) this.family.chat([remark]);
   }
 
   resize(): void {
@@ -59,8 +56,8 @@ export class Controller {
 
   placeTags(): void {
     for (const seat of [1, 2, 3]) {
-      const { x, y } = this.stage.tagPoint(seat);
-      placeTag(seat, x * window.innerWidth, y * window.innerHeight);
+      const { x, y, behind } = this.stage.tagPoint(seat);
+      placeTag(seat, x * window.innerWidth, y * window.innerHeight, behind);
     }
   }
 
@@ -88,11 +85,9 @@ export class Controller {
     const { game } = this.table;
     const { what, seat } = whatHappened(before, game);
     this.playSound(what, seat);
-    const lines = LINES[what];
-    if (lines && seat !== ME) {
-      this.stage.cheer(seat);
-      say(seat, lines[Math.floor(Math.random() * lines.length)] ?? '');
-    }
+    const remarks = remarksOn(game, what, seat, Math.random);
+    if (what === 'discard' || what === 'draw') this.family.chat(remarks);
+    else this.family.tell(remarks);
     if (what === 'win') this.stage.celebrate();
     this.stage.sync(game, false);
     this.refresh();
@@ -114,13 +109,19 @@ export class Controller {
       this.timer = window.setTimeout(this.showResult, RESULT_WAIT);
     } else if (!this.table.waiting) {
       this.timer = window.setTimeout(this.advance, delay);
-    }
+    } else this.timer = window.setTimeout(this.nag, PATIENCE);
   }
 
   private readonly advance = (): void => {
     const before = this.table.game;
     this.table.advance();
     this.react(before);
+  };
+
+  /** 你想太久，家人會催 */
+  private readonly nag = (): void => {
+    this.family.chat([speak(someone(Math.random), 'waiting', Math.random)]);
+    this.timer = window.setTimeout(this.nag, PATIENCE * 2);
   };
 
   private readonly showResult = (): void => {
@@ -148,6 +149,7 @@ export class Controller {
     renderBar(message, actions, this.onAction);
     find('wall').textContent = `牌堆 ${game.wall.length} 張`;
     find('waits').textContent = describeWaits(game, ME, selected);
+    document.body.classList.toggle('my-turn', this.table.waiting);
     this.renderCards();
   }
 

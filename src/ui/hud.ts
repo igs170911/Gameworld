@@ -33,19 +33,24 @@ export function renderTag(seat: number, tag: PlayerTag): void {
   node.replaceChildren(title(tag), make('small', { text: detail }));
 }
 
-export function placeTag(seat: number, x: number, y: number): void {
+export function placeTag(seat: number, x: number, y: number, behind: boolean): void {
   const node = find(`tag-${seat}`);
   const half = node.offsetWidth / 2 + 6;
-  const left = Math.min(window.innerWidth - half, Math.max(half, x));
-  const top = Math.max(window.innerHeight < 480 ? 52 : 104, y);
+  const left = Math.min(window.innerWidth - half, Math.max(half, behind ? 0 : x));
+  const low = window.innerHeight * 0.6;
+  const top = Math.min(low, Math.max(window.innerHeight < 480 ? 52 : 104, behind ? 0 : y));
   node.style.transform = `translate(${left}px, ${top}px) translate(-50%, -100%)`;
-  find(`say-${seat}`).style.transform = `translate(${left}px, ${top + 6}px) translate(-50%, 0)`;
+  const bubble = find(`say-${seat}`);
+  const reach = bubble.offsetWidth / 2 + 6;
+  const middle = Math.min(window.innerWidth - reach, Math.max(reach, left));
+  // 蓋在名牌上，不要擋住臉
+  bubble.style.transform = `translate(${middle}px, ${top}px) translate(-50%, -100%)`;
 }
 
 const bubbleTimers = new Map<number, number>();
 
 /** 頭上冒出一句話，過一下自己消失 */
-export function say(seat: number, text: string): void {
+export function say(seat: number, text: string, seconds: number): void {
   const node = find(`say-${seat}`);
   node.textContent = text;
   node.hidden = false;
@@ -53,7 +58,7 @@ export function say(seat: number, text: string): void {
   const hide = (): void => {
     node.hidden = true;
   };
-  bubbleTimers.set(seat, window.setTimeout(hide, 1800));
+  bubbleTimers.set(seat, window.setTimeout(hide, seconds * 1000));
 }
 
 export function renderBar<Id extends string>(
