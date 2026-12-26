@@ -1,29 +1,29 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { DEFAULT_RULES, KINDS } from '../rules/config';
 import type { CardId, Game, Seat } from '../rules/types';
-import type { Insets, ViewMode } from './cameraRig';
 import { CameraRig } from './cameraRig';
 import { CardField } from './cardField';
 import { Quality } from './quality';
-import { buildCat } from './cat';
-import { Confetti, Fireworks } from './celebration';
-import { buildBench, buildFan, buildTelevision } from './furniture';
+import { Confetti } from './celebration';
+import { Faces, headAt, HEAD_SIZE, HEADS } from './faces';
 import type { HandArea } from './handLayout';
 import { HandView } from './handView';
 import type { Pose } from './layout';
 import { layoutTable } from './layout';
-import { buildOranges } from './oranges';
-import type { Person } from './people';
-import { buildPerson } from './people';
-import { buildRoom } from './room';
-import { buildTable } from './tableware';
+import type { Pictures } from './panorama';
+import { Panorama } from './panorama';
+import { buildTabletop } from './tabletop';
+import type { Insets, ViewMode } from './view';
+import { anglesOf, direction, EYE } from './view';
 
 const DECK: Pose = { at: [0, 0.6, 0], turn: [Math.PI / 2, 0, 0], scale: 0.95 };
 const MAX_DT = 0.05;
+const WINNER_SMILE = 8;
 
 function addLights(scene: THREE.Scene): THREE.Light {
-  const lamp = new THREE.SpotLight('#ffdca8', 520, 60, 0.62, 0.6);
-  lamp.position.set(3.5, 17, 5.5);
+  const lamp = new THREE.SpotLight('#ffe3bd', 620, 60, 0.5, 0.5);
+  // 跟環景圖裡的主燈同一個位置，影子方向才會一致
+  lamp.position.set(3.8, 17.2, 2.5);
   lamp.target.position.set(0, 0, -1);
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(2048, 2048);
@@ -32,9 +32,7 @@ function addLights(scene: THREE.Scene): THREE.Light {
   lamp.shadow.radius = 5;
   lamp.shadow.camera.near = 6;
   lamp.shadow.camera.far = 40;
-  const glow = new THREE.PointLight('#ff9a4a', 60, 26);
-  glow.position.set(0, 6.5, -6.5);
-  scene.add(lamp, lamp.target, glow, new THREE.HemisphereLight('#ffe9c9', '#6b4030', 0.95));
+  scene.add(lamp, lamp.target, new THREE.HemisphereLight('#ffeed6', '#8a3a28', 1.5));
   return lamp;
 }
 
@@ -46,19 +44,14 @@ export class Stage {
   private readonly rig = new CameraRig();
   private readonly table: CardField;
   private readonly hand: HandView;
-  private readonly people: readonly Person[];
+  private readonly faces = new Faces();
+  private readonly room: Panorama;
   private readonly confetti = new Confetti();
-  private readonly fireworks = new Fireworks();
-  private readonly fan = buildFan();
-  private readonly tv = buildTelevision();
-  private readonly cat = buildCat();
-  private readonly oranges = buildOranges();
   private readonly clock = new THREE.Timer();
-  private active: Seat | null = null;
-  private happy: Seat | null = null;
   private showHand = false;
 
-  constructor(canvas: HTMLCanvasElement, atlas: HTMLCanvasElement, cardCount: number) {
+  constructor(canvas: HTMLCanvasElement, atlas: HTMLCanvasElement, pictures: Pictures) {
+    const cardCount = DEFAULT_RULES.copies * KINDS;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -69,15 +62,15 @@ export class Stage {
     map.anisotropy = 8;
     this.table = new CardField(map, cardCount);
     this.hand = new HandView(map, cardCount);
-    this.people = [1, 2, 3].map(buildPerson);
-    this.build();
+    this.room = new Panorama(pictures, this.faces);
+    this.scene.add(this.room.mesh, buildTabletop(), this.table.mesh, this.confetti.group);
   }
 
   /** 換到新的牌局狀態；fresh 代表剛發牌，整副牌從桌子中間發出去 */
   sync(game: Game, fresh: boolean): void {
     const poses = layoutTable(game);
-    this.active = game.phase.name === 'act' ? game.turn : null;
-    this.happy = game.phase.name === 'over' ? game.phase.result.winner : null;
+    if (game.phase.name === 'over' && game.phase.result.winner !== null)
+      this.faces.cheer(game.phase.result.winner, WINNER_SMILE);
     if (fresh)
       this.table.moveTo(poses, { duration: 0.5, stagger: 0.007, arc: 0.12, startAt: DECK });
     else this.table.moveTo(poses, { duration: 0.42, arc: 0.18 });
@@ -111,18 +104,26 @@ export class Stage {
 
   /** 名牌在畫面上的位置，0 到 1 */
   tagPoint(seat: Seat): { x: number; y: number } {
-    const point = this.people[seat - 1]?.tag.clone().project(this.rig.camera);
-    return { x: ((point?.x ?? 0) + 1) / 2, y: (1 - (point?.y ?? 0)) / 2 };
+    const head = HEADS[seat - 1] ?? HEADS[1];
+    const above = direction(head.lon, head.lat + HEAD_SIZE.height * 0.42);
+    const point = new THREE.Vector3(...above).add(new THREE.Vector3(...EYE));
+    point.project(this.rig.camera);
+    return { x: (point.x + 1) / 2, y: (1 - point.y) / 2 };
   }
 
-  /** 點一下場景，x 和 y 是 0 到 1；有點到小東西就回傳 true */
+  /** 讓某個人笑一下 */
+  cheer(seat: Seat): void {
+    this.faces.cheer(seat);
+  }
+
+  /** 點一下場景，x 和 y 是 0 到 1；點到人，他會對你笑，並回傳 true */
   tap(x: number, y: number): boolean {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), this.rig.camera);
-    const toys = [this.fan, this.tv, this.cat, this.oranges];
-    const toy = toys.find((t) => ray.intersectObject(t.group, true).length > 0);
-    toy?.poke();
-    return toy !== undefined;
+    const { x: dx, y: dy, z: dz } = ray.ray.direction;
+    const seat = headAt(...anglesOf([dx, dy, dz]));
+    if (seat !== null) this.faces.cheer(seat);
+    return seat !== null;
   }
 
   render(milliseconds: number): void {
@@ -142,24 +143,7 @@ export class Stage {
     this.table.update(dt);
     this.hand.update(dt);
     this.confetti.update(dt);
-    this.fireworks.update(dt);
-    this.fan.update(time);
-    this.tv.update(time);
-    this.cat.update(time, dt);
-    this.oranges.update(dt);
-    this.people.forEach((person, i) => {
-      person.update(time, this.active === i + 1, this.happy === i + 1);
-    });
-  }
-
-  private build(): void {
-    const { scene } = this;
-    scene.background = new THREE.Color('#2a1410');
-    const generator = new THREE.PMREMGenerator(this.renderer);
-    scene.environment = generator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.28;
-    scene.add(buildRoom(), buildTable(), buildBench(), this.table.mesh);
-    scene.add(this.fan.group, this.tv.group, this.cat.group, this.oranges.group);
-    scene.add(this.confetti.group, this.fireworks.points, ...this.people.map((p) => p.group));
+    this.faces.update(time, dt);
+    this.room.update(time);
   }
 }

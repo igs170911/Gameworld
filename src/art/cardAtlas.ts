@@ -11,13 +11,13 @@ const W = ATLAS.cellWidth;
 const H = ATLAS.cellHeight;
 type Pen = CanvasRenderingContext2D;
 
-export function pen(canvas: HTMLCanvasElement): Pen {
+function pen(canvas: HTMLCanvasElement): Pen {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('這個瀏覽器不支援 canvas');
   return context;
 }
 
-export function makeCanvas(width: number, height: number): HTMLCanvasElement {
+function makeCanvas(width: number, height: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;

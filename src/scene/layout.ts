@@ -11,7 +11,7 @@ export interface Pose {
 export const CARD = { width: 0.64, height: 0.947, thickness: 0.024 } as const;
 export const TABLE_RADIUS = 4.7;
 /** 自己、右邊、對面、左邊；角度從正對面算起。左右兩家往後坐一點，手機才看得到 */
-export const SEAT_ANGLES = [Math.PI, 0.9, 0, -0.9] as const;
+const SEAT_ANGLES = [Math.PI, 0.9, 0, -0.9] as const;
 
 const UP = -Math.PI / 2;
 const DOWN = Math.PI / 2;
@@ -28,7 +28,7 @@ const MELD_SPOTS = [
   { x: -4.05, z: 0.05, columns: 2, dx: 0.92, dz: 0.86, scale: 0.72 },
 ] as const;
 
-export const seatPoint = (seat: Seat, radius: number): [number, number] => {
+const seatPoint = (seat: Seat, radius: number): [number, number] => {
   const angle = SEAT_ANGLES[seat] ?? 0;
   return [Math.sin(angle) * radius, -Math.cos(angle) * radius];
 };

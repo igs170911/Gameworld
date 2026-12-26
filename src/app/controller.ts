@@ -89,7 +89,10 @@ export class Controller {
     const { what, seat } = whatHappened(before, game);
     this.playSound(what, seat);
     const lines = LINES[what];
-    if (lines && seat !== ME) say(seat, lines[Math.floor(Math.random() * lines.length)] ?? '');
+    if (lines && seat !== ME) {
+      this.stage.cheer(seat);
+      say(seat, lines[Math.floor(Math.random() * lines.length)] ?? '');
+    }
     if (what === 'win') this.stage.celebrate();
     this.stage.sync(game, false);
     this.refresh();

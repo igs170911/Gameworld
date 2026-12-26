@@ -3,7 +3,7 @@ import type { Sound } from '../ui/sound';
 
 const TAP_LIMIT = 8;
 
-/** 拖曳轉頭，輕點就是摸家裡的東西 */
+/** 拖曳轉頭，輕點家人他會笑 */
 export function wireCanvas(canvas: HTMLCanvasElement, stage: Stage, sound: Sound): void {
   let last: { x: number; y: number } | null = null;
   let travelled = 0;

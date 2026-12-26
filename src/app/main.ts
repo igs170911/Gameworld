@@ -1,6 +1,7 @@
 import '../ui/style.css';
 import { CARD_FONT, drawAtlas, smallSprite } from '../art/cardAtlas';
-import { DEFAULT_RULES, KINDS, ZODIAC } from '../rules/config';
+import { ZODIAC } from '../rules/config';
+import { loadPictures } from '../scene/panorama';
 import { Stage } from '../scene/stage';
 import { find } from '../ui/dom';
 import { closeSheet, openSheet, wireSettings, wireSheets } from '../ui/sheets';
@@ -14,7 +15,7 @@ const FONT_WAIT = 4000;
 
 /** 等字型，但網路慢也不要卡住 */
 async function waitForFont(): Promise<void> {
-  const text = `${ZODIAC.join('')}春歲平安年有餘福正月初一大吉利恭賀新禧特別節目家樂聞快報`;
+  const text = `${ZODIAC.join('')}春`;
   const timeout = new Promise((resolve) => setTimeout(resolve, FONT_WAIT));
   await Promise.race([document.fonts.load(CARD_FONT, text).catch(() => []), timeout]);
 }
@@ -62,11 +63,11 @@ function runLoop(stage: Stage, controller: Controller): void {
 }
 
 async function boot(): Promise<void> {
-  await waitForFont();
+  const [pictures] = await Promise.all([loadPictures(), waitForFont()]);
   const atlas = await drawAtlas(ZODIAC);
   document.documentElement.style.setProperty('--cards', `url(${smallSprite(atlas)})`);
   const canvas = find('scene') as HTMLCanvasElement;
-  const stage = new Stage(canvas, atlas, DEFAULT_RULES.copies * KINDS);
+  const stage = new Stage(canvas, atlas, pictures);
   const saved = load();
   const table = new Table(saved, Math.random);
   const sound = new Sound();

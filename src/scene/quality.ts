@@ -3,8 +3,8 @@ import type * as THREE from 'three';
 /** 由好到省：解析度倍率、要不要影子 */
 const LEVELS = [
   { ratio: 2, shadows: true },
-  { ratio: 1.3, shadows: true },
-  { ratio: 0.8, shadows: false },
+  { ratio: 1.5, shadows: true },
+  { ratio: 1, shadows: false },
 ] as const;
 const SLOW_FRAME = 0.034;
 const SAMPLE = 30;
