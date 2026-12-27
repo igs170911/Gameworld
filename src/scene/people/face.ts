@@ -4,7 +4,9 @@ import type { Gaze, Shape, Spot3 } from '../cast';
 /** 脖子先轉一部分，頭再轉剩下的，看起來才自然 */
 const NECK_SHARE = 0.4;
 /** 眼珠最多轉多少 */
-const EYE_LIMIT = 0.42;
+const EYE_LIMIT = 0.26;
+/** 眼睛上下轉得比左右少，不然只剩眼白 */
+const EYE_TILT = 0.45;
 const AHEAD = new THREE.Vector3(0, 0, 1);
 
 interface Mouth {
@@ -76,6 +78,7 @@ export class Face {
   private roll(eye: THREE.Object3D, { x, y, z }: Spot3): void {
     if (!eye.parent) return;
     const toward = eye.parent.worldToLocal(new THREE.Vector3(x, y, z)).sub(eye.position);
+    toward.y *= EYE_TILT;
     const turn = new THREE.Quaternion().setFromUnitVectors(AHEAD, toward.normalize());
     const angle = 2 * Math.acos(Math.min(1, Math.abs(turn.w)));
     eye.quaternion.identity().slerp(turn, Math.min(1, EYE_LIMIT / Math.max(angle, EYE_LIMIT)));

@@ -65,7 +65,7 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 
 素材：
 
-- 人物，和坐著、走路、聊天的動作：[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT，授權全文在 `public/licenses.txt`）。衣服顏色、白髮和皺紋是另外改的。
+- 人物，和坐著、走路、聊天的動作：[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT，授權全文在 `public/licenses.txt`）。臉、皮膚和頭髮是重做的：用 AI 產生的虛構人像（Z-Image Turbo，Apache-2.0）貼合到模型上，不是任何真人。
 - 打架、翻滾、跳的動作：[CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu)（可自由使用）。
 - 木頭、牆面、布料的材質，還有電視、沙發、花瓶等家具：[Poly Haven](https://polyhaven.com)（CC0）。
 - 春聯和月曆的字：[霞鶩文楷 TC](https://github.com/lxgw/LxgwWenKaiTC)（OFL）。
