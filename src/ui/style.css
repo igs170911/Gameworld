@@ -704,3 +704,9 @@ label span {
     bottom: 16px;
   }
 }
+
+.credit {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.7;
+}
