@@ -27,7 +27,7 @@ export const CROWD: Readonly<Record<Kin, Files>> = {
   },
   grandma: {
     model: grandma,
-    look: { top: 'grandma_blouse', bottom: 'grandma_pants', shoes: 'grandma_shoes', hat: null },
+    look: { top: 'grandma_cardigan', bottom: 'grandma_pants', shoes: 'grandma_shoes', hat: null },
     skins: {
       head: [grandmaHead, grandmaHeadBumps],
       opacity: [grandmaHair],
@@ -37,7 +37,7 @@ export const CROWD: Readonly<Record<Kin, Files>> = {
   },
   cousin: {
     model: cousin,
-    look: { top: 'cousin_tee', bottom: 'cousin_jeans', shoes: 'cousin_shoes', hat: null },
+    look: { top: 'cousin_sweater', bottom: 'cousin_jeans', shoes: 'cousin_shoes', hat: null },
     skins: {
       head: [cousinHead, cousinHeadBumps],
       opacity: [cousinHair],

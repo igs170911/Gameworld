@@ -38,6 +38,7 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
   - `clothes.ts` 列出每一件衣服，`outfit.ts` 把它掛到這個人的骨架上；外套、褲子、鞋子、帽子各是一個模型，穿到了才下載。上衣是整件換（外套裡本來就有 T 恤），所以不會互相穿過去。要加一件：把模型和兩張貼圖放進 `assets/wear/`，在 `clothes.ts` 加一行，再放進 `src/app/closet.ts`。
   - 要加一個人：放模型和貼圖，在 `crowd.ts` 加一筆，再到地圖的 `chairs` 給他一張椅子。
 - `src/scene/props/`：能拿、能丟、會打翻、會破的東西。`catalog.ts` 列出每樣多重、破了是什麼顏色，加一行就能拿；`tumble.ts` 算怎麼飛、怎麼滾。
+- `src/scene/gallery.ts`：你坐著打牌時，家人換成寫實照片。坐著的眼睛不會移動，所以一張正對著你的圖看起來就是真人；站起來走動就換回 3D 的人。`people/photo.ts` 負責表情混合、眨眼、講話、呼吸和配合吊燈的顏色，圖在 `assets/photo/`：每人一張半身、一張脫掉外套的、六個表情拼成一張。
 - `src/scene/scuffle.ts`：打架。`folk.ts` 是一個家人的身體，`hands.ts` 是你手上拿的，`arsenal.ts` 是拖鞋、鞭炮和掀桌。
 - `src/scene/atmosphere.ts`：燈暈、光束、飄在空中的灰塵。
 - `src/scene/things.ts`：每樣能摸的東西叫什麼名字；`toys.ts` 決定怎麼動，`src/app/touches.ts` 決定寫什麼字、發什麼聲音。
@@ -80,6 +81,7 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 - 機車、汽車、腳踏車：Sketchfab 上的 CC BY 4.0 模型，減了面數、重新上色、去掉商標和車牌。作者和連結：[TVS Jupiter Grande Scooter](https://sketchfab.com/3d-models/ec06d06938f24660bb244712ac82f1ad)（Shyam Barange）、[Nissan Sylphy ev 2018](https://sketchfab.com/3d-models/26b14a10024e4a3ca5f27af75b0d6d88)（Davidson）、[Mitsubishi Minicab 2005](https://sketchfab.com/3d-models/0203f5e1bda44380914a2280e4d99689)（own.guest）、[Bike](https://sketchfab.com/3d-models/f256203558c24ea09385a861b917c75a)（krichwow），也列在 `public/licenses.txt`。
 - 木頭、牆面、布料的材質，還有電視、沙發、花瓶等家具：[Poly Haven](https://polyhaven.com)（CC0）。
 - 春聯、月曆和招牌的字：[霞鶩文楷 TC](https://github.com/lxgw/LxgwWenKaiTC)（OFL）。
+- 坐在牌桌邊的家人是 AI 產的虛構人像（Z-Image Turbo，Apache-2.0），不是任何真人。
 - 老照片、電視畫面、街道的材質（磁磚、柏油、鐵皮、樹葉）是 AI 產的圖（Z-Image），照片裡的人都不存在。
 - 說話聲（Qwen3-TTS）、音樂（ACE-Step）、音效（MOSS-SoundEffect）也是 AI 產的，聲音只用文字描述，沒有模仿任何真人。
 

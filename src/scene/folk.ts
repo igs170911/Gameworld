@@ -8,7 +8,7 @@ import type { Outfit } from './people/outfit';
 import type { Gait, Gesture, Posture } from './people/performer';
 import { headingFor } from './route';
 import type { Spot } from './terrain';
-import { glide, keepClear, roomToFall } from './collide';
+import { apartFrom, glide, keepClear, roomToFall } from './collide';
 import { here } from './terrain';
 
 /** 椅子後面多遠可以站 */
@@ -17,7 +17,6 @@ const BEHIND = 4.6;
 const CLOSE = 2.9;
 const KEEP_AWAY = 9;
 const HOME = 0.7;
-const BODY = 2.7;
 const TALL = 14;
 /** 沒在看誰的時候，眼睛看著桌上的牌 */
 const CARDS = { x: 0, y: 0.5, z: 0.5 };
@@ -44,14 +43,6 @@ const FISTS: readonly Gesture[] = ['punch', 'hook'];
 export interface Opponent {
   readonly at: Spot;
   readonly over: boolean;
-}
-
-/** 不要跟對方疊在一起 */
-function apartFrom(foe: Spot, spot: Spot): Spot {
-  const [dx, dz] = [spot.x - foe.x, spot.z - foe.z];
-  const gap = Math.hypot(dx, dz);
-  if (gap >= BODY || gap === 0) return spot;
-  return { x: foe.x + (dx / gap) * BODY, z: foe.z + (dz / gap) * BODY };
 }
 
 /** 一個家人：平常坐在牌桌邊，被惹到就站起來 */
@@ -84,8 +75,8 @@ export class Folk {
     this.temper = new Temper(nature);
     this.habits = new Habits(actor.name, Math.random);
     const { x, z, heading } = actor.home;
-    this.heading = heading;
     this.seat = { x, z };
+    this.heading = heading;
     this.spot = keepClear({
       x: x - Math.sin(heading) * BEHIND,
       z: z - Math.cos(heading) * BEHIND,
@@ -115,6 +106,17 @@ export class Folk {
   /** 身上的衣服；人還沒到就沒有 */
   get outfit(): Outfit | null {
     return this.figure?.outfit ?? null;
+  }
+
+  /** 換成照片的時候不畫 3D 的身體，泡泡和點選也要對準照片裡的臉；null 是換回來 */
+  pose(face: Spot3 | null): void {
+    if (this.figure) this.figure.group.visible = !face;
+    if (face) this.mark(face, face);
+  }
+
+  private mark({ x, y, z }: Spot3, body: Spot): void {
+    this.actor.whereabouts = { x, y, z };
+    this.target.position.set(body.x, y + 2 - TALL / 2, body.z);
   }
 
   /** 做一個動作；沒坐著、或正在忙就算了 */
@@ -148,14 +150,12 @@ export class Folk {
 
   /** 身體、臉、頭的位置，每一格更新一次 */
   private live(dt: number, figure: Figure): void {
-    const { actor, target } = this;
+    const { actor } = this;
     figure.update(this, dt);
     actor.facing = figure.group.rotation.y;
     figure.face.show(actor.shapes);
     figure.face.look(actor.gaze, actor.watching ?? this.focus);
-    const { x, y, z } = figure.face.place;
-    actor.whereabouts = { x, y, z };
-    target.position.set(this.at.x, y + 2 - TALL / 2, this.at.z);
+    this.mark(figure.face.place, this.at);
   }
 
   protected change(phase: Phase, figure: Figure): void {

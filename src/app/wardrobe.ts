@@ -126,8 +126,7 @@ export class Wardrobe {
     const id = this.layers.flip(seat);
     if (id === null) return;
     folk.gesture('tableEase');
-    const verb = this.layers.isWarm(seat) ? '穿上' : '脫掉外衣，剩下';
-    showNote(`${nameOf(seat)}${verb}${CLOTHES[id].name}`);
+    showNote(`${nameOf(seat)}${this.layers.isWarm(seat) ? '穿上' : '脫掉'}外套`);
     this.swap(() => outfit.wear('top', id));
   }
 

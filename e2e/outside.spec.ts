@@ -42,14 +42,10 @@ test('換衣服、走出大門，再回來坐下', async ({ page }) => {
   await expect(page.locator('body')).not.toHaveClass(/crossing/);
   await frames(page, 30);
   // 門口停著兩台機車：轉過去點它，走過去騎上去、按喇叭、催油門、下車
-  for (let i = 0; i < 4; i++) await turn(page, 260);
+  for (let i = 0; i < 5; i++) await turn(page, 266);
   const ride = talk.getByRole('button', { name: '騎機車' });
-  await expect(async () => {
-    if (await talk.isVisible()) await talk.getByRole('button', { name: '算了' }).click();
-    await turn(page, 60);
-    await page.mouse.click(195, 456);
-    await expect(ride).toBeVisible({ timeout: 12_000 });
-  }).toPass({ timeout: 120_000 });
+  await page.mouse.click(256, 440);
+  await expect(ride).toBeVisible({ timeout: 60_000 });
   await ride.click();
   await expect(page.locator('#pedals')).toBeVisible();
   await expect(page.locator('#poke')).toHaveText('下車');

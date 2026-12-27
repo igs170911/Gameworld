@@ -6,6 +6,7 @@ import { CameraRig } from './cameraRig';
 import type { Actor, Mood } from './cast';
 import { Confetti } from './celebration';
 import { gatherFamily } from './family';
+import { Gallery } from './gallery';
 import type { Home } from './home';
 import { roomLights } from './lights';
 import { Outing } from './outing';
@@ -43,6 +44,8 @@ export class Stage {
   /** 家裡能飛的東西 */
   readonly arsenal: Arsenal;
   private readonly indoors: Scuffle;
+  /** 坐著時看到的家人照片 */
+  private readonly gallery = new Gallery();
   private away: ReadonlySet<Seat> = new Set();
   /** 走動時的你 */
   readonly me: Presence;
@@ -75,6 +78,7 @@ export class Stage {
       this.toys.fireworks.points,
       this.atmosphere.group,
       scuffle.group,
+      this.gallery.group,
       lights.group,
     ];
     this.scene.add(...indoors);
@@ -229,7 +233,7 @@ export class Stage {
 
   /** 家人進來坐好；等他們到齊才開始 */
   async gather(): Promise<void> {
-    await this.indoors.gather();
+    await Promise.all([this.indoors.gather(), this.gallery.hang(this.indoors.folk)]);
   }
 
   private animate(time: number, dt: number): void {
@@ -237,6 +241,7 @@ export class Stage {
     this.me.update(dt);
     this.outing.update(time, dt);
     this.scuffle.update(dt, time);
+    this.gallery.update(time, dt, this.rig.still);
     this.seatEveryone();
     this.tabletop.update(dt);
     this.confetti.update(dt);

@@ -3,6 +3,8 @@ import { facing, here, within } from './terrain';
 
 /** 人的半徑 */
 const BODY = 1.6;
+/** 兩個人站多近 */
+const APART = 2.7;
 /** 往後倒的時候，頭會落在多後面 */
 const LYING = 9;
 
@@ -49,4 +51,12 @@ export function roomToFall({ x, z }: Spot, heading: number): Spot {
 export function glide(at: Spot, goal: Spot, dt: number): Spot {
   const ease = 1 - Math.exp(-dt * 4);
   return { x: at.x + (goal.x - at.x) * ease, z: at.z + (goal.z - at.z) * ease };
+}
+
+/** 不要跟對方疊在一起 */
+export function apartFrom(foe: Spot, spot: Spot): Spot {
+  const [dx, dz] = [spot.x - foe.x, spot.z - foe.z];
+  const gap = Math.hypot(dx, dz);
+  if (gap >= APART || gap === 0) return spot;
+  return { x: foe.x + (dx / gap) * APART, z: foe.z + (dz / gap) * APART };
 }

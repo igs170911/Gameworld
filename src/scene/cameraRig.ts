@@ -6,6 +6,8 @@ import { EYE, frameView, radians } from './view';
 import type { Mount } from './walker';
 import { Walker } from './walker';
 
+/** 坐著時眼睛的位置 */
+const HOME = new THREE.Vector3(...EYE);
 const NONE: Insets = { top: 0, bottom: 0 };
 /** 還能往上、往下、往旁邊轉多少 */
 const REACH = {
@@ -149,6 +151,11 @@ export class CameraRig {
   private trail({ heading }: Mount, dt: number): void {
     const turn = heading - Math.PI - this.yaw;
     this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * TRAIL));
+  }
+
+  /** 坐在位子上，眼睛已經不動了 */
+  get still(): boolean {
+    return this.mode !== 'walk' && this.now.head.distanceTo(HOME) < 0.05;
   }
 
   /** 頭現在在哪：家人會看著這裡 */

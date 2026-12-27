@@ -66,8 +66,8 @@ const LAYERS: Partial<Record<Seat, { readonly over: ClothId; readonly under: Clo
   2: { over: 'grandma_cardigan', under: 'grandma_blouse' },
   3: { over: 'cousin_sweater', under: 'cousin_tee' },
 };
-/** 一開始只有阿舅穿著毛衣 */
-const WARM_AT_FIRST: ReadonlySet<Seat> = new Set<Seat>([1]);
+/** 過年天氣冷，一開始都穿著外套 */
+const WARM_AT_FIRST: ReadonlySet<Seat> = new Set<Seat>([1, 2, 3]);
 
 /** 記得每個家人現在有沒有穿外套 */
 export class Layers {
