@@ -46,11 +46,18 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 - `src/app/offers.ts`：你可以跟每個家人說什麼。
 - `src/street/`：跟這個客廳無關，以後別的地方也能用。`temper.ts` 是一個人被惹到會衝過來、丟拖鞋還是跑掉，`wanted.ts` 是星星，`vitals.ts` 是血量。
 - `src/app/brawl.ts`：打架的結果：聲音、台詞、被打趴、被抓到。`pranks.ts` 是搶劫、放鞭炮、掀桌，`options.ts` 是對每樣東西能做的選單。被打倒的人過幾秒會自己爬起來。
-- `src/app/mischief.ts`：偷東西會不會被抓、賠多少。`deeds.ts` 負責演出來，`moves.ts` 是跳、蹲、丟的按鈕和按鍵（空白鍵跳、C 蹲、F 丟、G 放下、E 打，按住 Shift 用跑的）。
+- `src/app/mischief.ts`：偷東西會不會被抓、賠多少。`deeds.ts` 負責演出來，`moves.ts` 是跳、蹲、丟的按鈕和按鍵（空白鍵跳、C 蹲、F 丟、G 放下、E 打，R 用面前的東西，按住 Shift 用跑的）。
 
 ## 加一個新地方
 
 走出客廳大門是 `src/scene/town/`：一段真實比例的鄉下馬路。模型、貼圖、算好的光影另外打包，走出去才下載；`outing.ts` 負責把人送出去、接回來，`ground.ts` 是地形，`road.ts` 從光影圖查腳下有沒有太陽。
+
+街上的東西：
+
+- `rides.ts`：每種車多大、多快、怎麼坐，和路邊停了哪些車；加一台車改這裡。`vehicle.ts` 是一台車怎麼開、怎麼撞，`traffic.ts` 是自己開過去的車。
+- `passersby.ts`：路人走哪條路線；身體在 `people/strangers.ts`，台詞在 `src/app/street.json`（一樣每句都有錄音）。
+- `clutter.ts`：三角錐、塑膠椅這些能拿能丟的。`roadside.ts` 把上面這些接到打架的規矩。
+- `src/app/driving.ts`：上下車、油門、喇叭（電腦：方向鍵或 WASD 開、空白鍵按喇叭、R 上下車）。
 
 每個室內的地方是一份 `Place`，像 `src/scene/livingRoom.ts`：
 
@@ -70,6 +77,7 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 
 - 人物，和坐著、走路、聊天的動作：[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT，授權全文在 `public/licenses.txt`）。臉、皮膚和頭髮是重做的，衣服保留原本照片的皺褶和縫線，換了顏色和花布，布紋由著色器即時算出來：用 AI 產生的虛構人像（Z-Image Turbo，Apache-2.0）貼合到模型上，不是任何真人。
 - 打架、翻滾、跳的動作：[CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu)（可自由使用）。
+- 機車、汽車、腳踏車：Sketchfab 上的 CC BY 4.0 模型，減了面數、重新上色、去掉商標和車牌。作者和連結：[TVS Jupiter Grande Scooter](https://sketchfab.com/3d-models/ec06d06938f24660bb244712ac82f1ad)（Shyam Barange）、[Nissan Sylphy ev 2018](https://sketchfab.com/3d-models/26b14a10024e4a3ca5f27af75b0d6d88)（Davidson）、[Mitsubishi Minicab 2005](https://sketchfab.com/3d-models/0203f5e1bda44380914a2280e4d99689)（own.guest）、[Bike](https://sketchfab.com/3d-models/f256203558c24ea09385a861b917c75a)（krichwow），也列在 `public/licenses.txt`。
 - 木頭、牆面、布料的材質，還有電視、沙發、花瓶等家具：[Poly Haven](https://polyhaven.com)（CC0）。
 - 春聯、月曆和招牌的字：[霞鶩文楷 TC](https://github.com/lxgw/LxgwWenKaiTC)（OFL）。
 - 老照片、電視畫面、街道的材質（磁磚、柏油、鐵皮、樹葉）是 AI 產的圖（Z-Image），照片裡的人都不存在。

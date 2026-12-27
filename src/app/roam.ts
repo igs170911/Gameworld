@@ -9,6 +9,7 @@ import { showNote } from '../ui/note';
 import type { Sound } from '../ui/sound';
 import { choice, closeTalk, showTalk } from '../ui/talkMenu';
 import type { Brawl } from './brawl';
+import type { Driving } from './driving';
 import { someone, speak } from './chatter';
 import type { Family } from './family';
 import { nameOf } from './narration';
@@ -28,6 +29,7 @@ interface World {
   readonly options: Options;
   readonly family: Family;
   readonly journey: Journey;
+  readonly driving: Driving;
 }
 
 /** 站起來走動、坐回位子，還有摸家裡的東西 */
@@ -40,12 +42,13 @@ export class Roam {
   private readonly options: Options;
   private readonly family: Family;
   private readonly journey: Journey;
+  private readonly driving: Driving;
   private frame = 0;
   private near: string | null = null;
   /** 正要走過去用的東西 */
   private errand: string | null = null;
 
-  constructor({ stage, sound, talk, brawl, options, family, journey }: World) {
+  constructor({ stage, sound, talk, brawl, options, family, journey, driving }: World) {
     this.stage = stage;
     this.sound = sound;
     this.talk = talk;
@@ -53,8 +56,10 @@ export class Roam {
     this.options = options;
     this.family = family;
     this.journey = journey;
+    this.driving = driving;
     find('poke').addEventListener('click', () => {
-      if (this.near) this.use(this.near);
+      if (this.driving.on) this.driving.leave();
+      else if (this.near) this.use(this.near);
     });
     talk.extras = (seat) => (this.walking ? this.options.forPerson(seat) : []);
   }
@@ -79,7 +84,7 @@ export class Roam {
 
   /** x 和 y 是 0 到 1 */
   tap(x: number, y: number): void {
-    if (this.brawl.busy) return;
+    if (this.brawl.busy || this.driving.on) return;
     if (!this.walking) {
       this.respond(this.stage.tap(x, y));
       return;
@@ -93,16 +98,26 @@ export class Roam {
     this.stage.watch(this.walking);
     this.frame++;
     if (!this.walking || this.frame % LOOK_EVERY !== 0) return;
+    if (this.driving.on) {
+      this.near = null;
+      this.show('下車');
+      return;
+    }
     if (this.errand && this.stage.me.arrived) this.use(this.errand);
     this.near = this.stage.inReach();
-    const label = this.near === null ? null : this.verbFor(this.near);
-    const poke = find('poke');
-    poke.hidden = label === null || !find('talk').hidden;
-    if (label) poke.textContent = label;
-    find('moves').hidden = !find('talk').hidden;
+    this.show(this.near === null ? null : this.verbFor(this.near));
     const empty = this.stage.scuffle.hands.held === null;
     find('throw').hidden = find('drop').hidden = empty;
     find('jump').textContent = this.stage.me.posture === 'crouch' ? '翻滾' : '跳';
+  }
+
+  /** 按鈕上寫什麼；選單開著就先收起來 */
+  private show(label: string | null): void {
+    const poke = find('poke');
+    const menu = !find('talk').hidden;
+    poke.hidden = label === null || menu;
+    if (label !== null) poke.textContent = label;
+    find('moves').hidden = menu;
   }
 
   /** 遠的東西先走過去 */
@@ -145,7 +160,7 @@ export class Roam {
     const seat = this.stage.sight.seatOf(part);
     if (seat !== null) return `找${nameOf(seat)}`;
     const thing = thingOf(part);
-    if (thing) return VERBS[thing];
+    if (thing) return this.driving.verb(part) ?? VERBS[thing];
     return propOf(part) === null ? null : '拿起來';
   }
 

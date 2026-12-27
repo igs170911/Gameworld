@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Seat } from '../rules/types';
+import type { Actor } from './cast';
 import type { Home } from './home';
 import { nearestPerson } from './nearby';
 import type { Outdoors } from './outing';
@@ -25,18 +26,22 @@ export interface ScreenPoint {
 /** 畫面上的位置和房間裡的東西互相對照。x 和 y 都是 0 到 1 */
 export class Sight {
   /** 在外面的話是哪裡；null 是在家 */
-  town: Pick<Outdoors, 'hit'> | null = null;
+  town: Pick<Outdoors, 'hit' | 'beside'> | null = null;
+  /** 現在旁邊有哪些人 */
+  actors: readonly Actor[];
   private readonly ray = new THREE.Raycaster();
 
   constructor(
     private readonly camera: THREE.Camera,
     private readonly home: Home,
     private readonly tabletop: Tabletop,
-  ) {}
+  ) {
+    this.actors = home.actors;
+  }
 
   /** 某個人頭頂在畫面上的位置，放名牌和對話泡泡 */
   tagPoint(seat: Seat): ScreenPoint {
-    const spot = this.home.actors.find((actor) => actor.seat === seat)?.whereabouts;
+    const spot = this.actors.find((actor) => actor.seat === seat)?.whereabouts;
     const point = new THREE.Vector3(spot?.x, (spot?.y ?? 0) + TAG_HEIGHT, spot?.z);
     point.project(this.camera);
     return { x: (point.x + 1) / 2, y: (1 - point.y) / 2, behind: point.z > 1 };
@@ -57,7 +62,7 @@ export class Sight {
 
   /** 這個零件是哪個家人；不是人就是 null */
   seatOf(part: string): Seat | null {
-    return this.home.actors.find((actor) => actor.name === part)?.seat ?? null;
+    return this.actors.find((actor) => actor.name === part)?.seat ?? null;
   }
 
   /** 摸得到、拿得動、或是人 */
@@ -66,13 +71,13 @@ export class Sight {
     return thingOf(part) !== null || propOf(part) !== null || this.seatOf(part) !== null;
   }
 
-  /** 手摸得到的東西：先看正前方，再看旁邊有沒有人。給走路時的按鈕用 */
+  /** 手摸得到的東西：先看正前方，再看旁邊有沒有人、有沒有車。給走路時的按鈕用 */
   inReach({ at: { x, z }, heading }: Walker): string | null {
     const solid = this.look(AHEAD);
     const away = solid ? Math.hypot(solid.point.x - x, solid.point.z - z) : Infinity;
     if (solid && away < REACH && this.useful(solid.object.name)) return solid.object.name;
-    if (this.town) return null;
-    return nearestPerson(this.home.actors, { x, z, yaw: heading + Math.PI });
+    const person = nearestPerson(this.actors, { x, z, yaw: heading + Math.PI });
+    return person ?? this.town?.beside({ x, z }) ?? null;
   }
 
   private look(point: THREE.Vector2): THREE.Intersection | null {

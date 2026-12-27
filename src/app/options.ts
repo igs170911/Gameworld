@@ -8,7 +8,9 @@ import type { TalkChoice } from '../ui/talkMenu';
 import { choice } from '../ui/talkMenu';
 import type { Brawl } from './brawl';
 import type { Deeds } from './deeds';
+import type { Driving } from './driving';
 import type { Pranks } from './pranks';
+import { isStranger } from './strangers';
 import { VERBS } from './touches';
 import type { Wardrobe } from './wardrobe';
 
@@ -21,6 +23,7 @@ interface World {
   readonly brawl: Brawl;
   readonly pranks: Pranks;
   readonly wardrobe: Wardrobe;
+  readonly driving: Driving;
 }
 
 /** 對一個人、一樣東西能做的每件事，做成選單 */
@@ -30,13 +33,15 @@ export class Options {
   private readonly brawl: Brawl;
   private readonly pranks: Pranks;
   private readonly wardrobe: Wardrobe;
+  private readonly driving: Driving;
 
-  constructor({ stage, deeds, brawl, pranks, wardrobe }: World) {
+  constructor({ stage, deeds, brawl, pranks, wardrobe, driving }: World) {
     this.stage = stage;
     this.deeds = deeds;
     this.brawl = brawl;
     this.pranks = pranks;
     this.wardrobe = wardrobe;
+    this.driving = driving;
   }
 
   /** 走動的時候，對人不只能說話 */
@@ -49,10 +54,8 @@ export class Options {
       choice('搶劫', () => {
         this.pranks.rob(seat);
       }),
-      choice('偷拿瓜子', () => {
-        this.deeds.steal(seat);
-      }),
-      this.wardrobe.suggest(seat),
+      // 路人身上沒有瓜子，也不會聽你的換衣服
+      ...(isStranger(seat) ? [] : this.homely(seat)),
     ];
     if (!armed) return actions;
     const toss = choice('丟過去', () => {
@@ -61,10 +64,18 @@ export class Options {
     return [toss, ...actions];
   }
 
+  /** 只有家人才能這樣 */
+  private homely(seat: Seat): readonly TalkChoice[] {
+    const steal = choice('偷拿瓜子', () => {
+      this.deeds.steal(seat);
+    });
+    return [steal, this.wardrobe.suggest(seat)];
+  }
+
   /** 一樣東西能怎麼用：平常的用法、特別的用法、拿起來、打翻 */
   forThing(part: string, use: () => void): readonly TalkChoice[] {
     const thing = thingOf(part);
-    const choices: TalkChoice[] = [];
+    const choices: TalkChoice[] = [...this.driving.choices(part)];
     if (thing === 'cabinet')
       choices.push({
         label: '換衣服',
@@ -92,7 +103,7 @@ export class Options {
         }),
       );
     const prop = propOf(part);
-    return prop === null || this.stage.scuffle.arsenal.occupied(prop)
+    return prop === null || this.stage.scuffle.stock.occupied(prop)
       ? choices
       : [...choices, ...this.handling(prop)];
   }

@@ -1,4 +1,4 @@
-import type { Who } from '../cast';
+import type { Kin } from '../cast';
 import cousin from './assets/cousin.glb?inline';
 import cousinHair from './assets/cousin_hair.webp';
 import cousinHead from './assets/cousin_head.webp';
@@ -14,7 +14,7 @@ import uncleHeadBumps from './assets/uncle_head_n.webp';
 import type { Files } from './model';
 
 /** 三個家人 */
-export const CROWD: Readonly<Record<Who, Files>> = {
+export const CROWD: Readonly<Record<Kin, Files>> = {
   uncle: {
     model: uncle,
     look: { top: 'uncle_vest', bottom: 'uncle_jeans', shoes: 'uncle_shoes', hat: null },

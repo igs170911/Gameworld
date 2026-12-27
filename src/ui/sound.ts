@@ -1,4 +1,6 @@
 import { Breeze } from './breeze';
+import type { Motor } from './engine';
+import { Engine } from './engine';
 import type { Speaker } from './speaker';
 
 interface Note {
@@ -30,6 +32,11 @@ const RECORDED = [
   'metal_clang',
   'body_fall',
   'table_flip',
+  'scooter_horn',
+  'car_horn',
+  'car_alarm',
+  'car_kick',
+  'car_pass',
 ] as const;
 type Recorded = (typeof RECORDED)[number];
 /** 直接播錄音的，和播多大聲 */
@@ -54,8 +61,14 @@ const ROUGH = {
   fall: 'body_fall',
   flip: 'table_flip',
   crackers: 'crackers',
+  beep: 'scooter_horn',
+  horn: 'car_horn',
+  alarm: 'car_alarm',
+  dent: 'car_kick',
+  pass: 'car_pass',
 } as const satisfies Record<string, Recorded>;
-export type Noise = keyof typeof PLAIN | keyof typeof ROUGH | 'draw' | 'ring' | 'boom' | 'door';
+export type Noise =
+  keyof typeof PLAIN | keyof typeof ROUGH | 'draw' | 'ring' | 'boom' | 'door' | 'bell';
 
 const isRough = (noise: Noise): noise is keyof typeof ROUGH => noise in ROUGH;
 const isPlain = (noise: Noise): noise is keyof typeof PLAIN => noise in PLAIN;
@@ -64,6 +77,7 @@ const isPlain = (noise: Noise): noise is keyof typeof PLAIN => noise in PLAIN;
 export class Sound {
   private on = true;
   private breeze: Breeze | null = null;
+  private engine: Engine | null = null;
 
   constructor(private readonly speaker: Speaker) {}
 
@@ -78,7 +92,9 @@ export class Sound {
 
   set enabled(on: boolean) {
     this.on = on;
-    if (!on) this.hearOutside(false);
+    if (on) return;
+    this.hearOutside(false);
+    this.drive(null);
   }
 
   /** 門開著、或走到外面，就聽得到風和鳥叫 */
@@ -86,6 +102,18 @@ export class Sound {
     this.breeze?.stop();
     const { context } = this.speaker;
     this.breeze = open && this.on && context ? new Breeze(context) : null;
+  }
+
+  /** 發動引擎；null 是熄火 */
+  drive(motor: Motor | null): void {
+    this.engine?.stop();
+    const { context } = this.speaker;
+    this.engine = motor && this.on && context ? new Engine(context, motor) : null;
+  }
+
+  /** 油門踩多深，0 到 1 */
+  rev(effort: number): void {
+    this.engine?.rev(effort);
   }
 
   /** 洗牌、發牌 */
@@ -116,6 +144,8 @@ export class Sound {
     else if (isRough(noise)) this.record(ROUGH[noise], 1);
     else if (noise === 'draw') this.draw();
     else if (noise === 'door') this.record('creak', 0.8);
+    else if (noise === 'bell')
+      this.tones([0, 0.09, 0.32, 0.41].map((at) => ({ pitch: 2350, at, length: 0.3 })));
     else if (noise === 'boom') for (const at of [0.1, 1.7, 3.3]) this.noise(at, 0.7, 180, 0.7);
     else
       this.tones([

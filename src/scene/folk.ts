@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Nature, Outburst, Phase } from '../street/temper';
 import { Temper } from '../street/temper';
-import type { Actor } from './cast';
+import type { Actor, Spot3 } from './cast';
 import type { Figure } from './people/figure';
 import { Habits } from './people/habits';
 import type { Outfit } from './people/outfit';
@@ -23,7 +23,7 @@ const TALL = 14;
 const CARDS = { x: 0, y: 0.5, z: 0.5 };
 const SPEED: Record<Nature, number> = { brave: 12.5, thrower: 7, timid: 14 };
 
-interface Pose {
+export interface Pose {
   readonly posture?: Posture;
   readonly gesture?: Gesture;
 }
@@ -63,14 +63,19 @@ export class Folk {
   gait: Gait = 'walk';
   /** 看不見的圓柱，用來點這個人，比點模型省力 */
   readonly target: THREE.Mesh;
-  private figure: Figure | null = null;
-  private phase: Phase = 'seated';
+  protected figure: Figure | null = null;
+  protected phase: Phase = 'seated';
   private readonly seat: Spot;
-  private readonly spot: Spot;
+  /** 氣消了走回哪裡 */
+  protected spot: Spot;
   /** 倒下、跪下的時候會挪到這裡，才不會卡在椅子或牆裡 */
   private fallen: Spot;
   private swings = 0;
   private readonly habits: Habits;
+  /** 沒在看誰的時候，眼睛看哪裡 */
+  protected focus: Spot3 = CARDS;
+  /** 還會再站著聽你說多久 */
+  protected patience = 0;
 
   constructor(
     readonly actor: Actor,
@@ -96,7 +101,7 @@ export class Folk {
   join(figure: Figure): void {
     this.figure = figure;
     figure.group.rotation.y = this.heading;
-    figure.performer.posture = 'table';
+    figure.performer.posture = this.poseFor('seated').posture ?? 'stand';
   }
 
   get ready(): boolean {
@@ -135,7 +140,7 @@ export class Folk {
   }
 
   /** 坐著也不會乾坐：抓頭、撥頭髮、笑到拍手 */
-  private fidget(dt: number, figure: Figure): void {
+  protected fidget(dt: number, figure: Figure): void {
     const { mood, talking } = this.actor;
     const fidget = this.habits.update(dt, { mood, talking, busy: figure.performer.busy });
     if (fidget) figure.perform(fidget);
@@ -147,18 +152,18 @@ export class Folk {
     figure.update(this, dt);
     actor.facing = figure.group.rotation.y;
     figure.face.show(actor.shapes);
-    figure.face.look(actor.gaze, actor.watching ?? CARDS);
+    figure.face.look(actor.gaze, actor.watching ?? this.focus);
     const { x, y, z } = figure.face.place;
     actor.whereabouts = { x, y, z };
     target.position.set(this.at.x, y + 2 - TALL / 2, this.at.z);
   }
 
-  private change(phase: Phase, figure: Figure): void {
+  protected change(phase: Phase, figure: Figure): void {
     const { at, seat, spot } = this;
     // 坐著被打倒，是從椅子上翻到後面
     if (phase === 'down') this.fallen = roomToFall(at === seat ? spot : at, this.heading);
     if (phase === 'cowering') this.fallen = at === seat ? spot : at;
-    if (phase === 'seated') this.at = seat;
+    if (phase === 'seated') this.settle();
     this.phase = phase;
     const { posture = 'stand', gesture } = this.poseFor(phase);
     figure.performer.posture = posture;
@@ -167,7 +172,17 @@ export class Folk {
     if (gesture) figure.perform(gesture);
   }
 
-  private poseFor(phase: Phase): Pose {
+  /** 坐好了，對準椅子 */
+  protected settle(): void {
+    this.at = this.seat;
+  }
+
+  /** 有人找他說話，先不要走開 */
+  attend(seconds: number): void {
+    this.patience = seconds;
+  }
+
+  protected poseFor(phase: Phase): Pose {
     if (phase !== 'striking') return POSES[phase] ?? {};
     this.swings++;
     if (this.temper.nature === 'timid') return { gesture: 'kick' };
@@ -183,7 +198,7 @@ export class Folk {
     this.gait = this.speed > 10 ? 'run' : 'walk';
   }
 
-  private step(dt: number, foe: Opponent): void {
+  protected step(dt: number, foe: Opponent): void {
     const { phase } = this;
     if (phase === 'rising') this.at = glide(this.at, this.spot, dt);
     else if (phase === 'down' || phase === 'cowering') this.at = glide(this.at, this.fallen, dt);
@@ -203,13 +218,13 @@ export class Folk {
   }
 
   /** 往離對方最遠的角落跑 */
-  private flee(from: Spot, dt: number): void {
+  protected flee(from: Spot, dt: number): void {
     const far = (spot: Spot): number => Math.hypot(spot.x - from.x, spot.z - from.z);
     const [corner] = [...here().corners].sort((a, b) => far(b) - far(a));
     if (corner) this.walk(corner, dt, from);
   }
 
-  private walk(goal: Spot, dt: number, foe: Spot, pace = SPEED[this.temper.nature]): void {
+  protected walk(goal: Spot, dt: number, foe: Spot, pace = SPEED[this.temper.nature]): void {
     const left = Math.hypot(goal.x - this.at.x, goal.z - this.at.z);
     if (left < 0.1) return;
     const [ux, uz] = headingFor(this.at, goal);
@@ -219,7 +234,7 @@ export class Folk {
     this.at = keepClear(apartFrom(foe, next));
   }
 
-  private face({ x, z }: Spot): void {
+  protected face({ x, z }: Spot): void {
     this.heading = Math.atan2(x - this.at.x, z - this.at.z);
   }
 }

@@ -1,34 +1,11 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { collectProblems, frames, open } from './helpers';
 
 /** 照提示打：能胡能吃就按，不然按提示再丟 */
 async function takeTurn(page: Page): Promise<void> {
   const action = page.locator('#actions button').first();
   if (await action.isVisible()) await action.click({ timeout: 8000 }).catch(() => undefined);
-}
-
-function collectProblems(page: Page): string[] {
-  const problems: string[] = [];
-  page.on('pageerror', (error) => problems.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().includes('Failed to load resource')) {
-      problems.push(message.text());
-    }
-  });
-  return problems;
-}
-
-/** 等畫面真的畫了幾格：測試機很慢，等秒數不準 */
-async function frames(page: Page, count: number): Promise<void> {
-  await page.evaluate(async (left) => {
-    for (let i = 0; i < left; i++) await new Promise(requestAnimationFrame);
-  }, count);
-}
-
-async function open(page: Page): Promise<void> {
-  await page.goto('/');
-  await page.locator('#play:not([disabled])').click({ timeout: 60_000 });
-  await expect(page.locator('.pick')).toHaveCount(14);
 }
 
 test('在手機尺寸打完一整局，沒有任何錯誤', async ({ page }) => {
@@ -160,41 +137,5 @@ test('拿鞭炮丟出去、揮拳，惹火全家再坐回去打牌', async ({ pa
   }).toPass({ timeout: 120_000 });
   await expect(page.locator('.pick').first()).toBeVisible();
   await expect(page.locator('#street')).toBeHidden();
-  expect(problems).toEqual([]);
-});
-
-test('換衣服、走出大門，再回來坐下', async ({ page }) => {
-  test.setTimeout(300_000);
-  const problems = collectProblems(page);
-  await open(page);
-  await page.locator('#look').click();
-  const talk = page.locator('#talk');
-  const note = page.locator('#note');
-  await expect(async () => {
-    await page.locator('#act').click();
-    await talk.getByRole('button', { name: '脫外套' }).click();
-    const look = await page.evaluate(() => localStorage.getItem('laoshu-look'));
-    expect(look).toContain('"tee"');
-  }).toPass({ timeout: 60_000 });
-  await frames(page, 60);
-  // 大門在你背後：轉過去，再點它，人會自己走過去
-  const leave = talk.getByRole('button', { name: '出門走走' });
-  await expect(async () => {
-    if (await talk.isVisible()) await talk.getByRole('button', { name: '算了' }).click();
-    await page.mouse.move(60, 200);
-    await page.mouse.down();
-    await page.mouse.move(180, 200, { steps: 4 });
-    await page.mouse.up();
-    await frames(page, 25);
-    await page.mouse.click(195, 330);
-    await expect(leave).toBeVisible({ timeout: 8000 });
-  }).toPass({ timeout: 200_000 });
-  await leave.click();
-  await expect(note).toHaveText(/到外面了/, { timeout: 120_000 });
-  await page.keyboard.down('w');
-  await frames(page, 40);
-  await page.keyboard.up('w');
-  await page.locator('#look').click();
-  await expect(page.locator('.pick').first()).toBeVisible();
   expect(problems).toEqual([]);
 });

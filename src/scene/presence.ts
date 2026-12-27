@@ -7,6 +7,8 @@ import { isBehind } from './nearby';
 import type { Look } from './people/clothes';
 import type { Outfit } from './people/outfit';
 import type { Gesture, Posture } from './people/performer';
+import type { Seating } from './rider';
+import { sitOn } from './rider';
 import type { Spot } from './terrain';
 import { glide, roomToFall } from './collide';
 import { Figure } from './people/figure';
@@ -37,6 +39,7 @@ export class Presence {
   onStep: (loud: number) => void = () => undefined;
   private stride = 0;
   private fallen: Spot | null = null;
+  private seating: Seating | null = null;
   private figure: Figure | null = null;
   private readonly indoorLight: THREE.Texture;
   private readonly hanging: readonly THREE.Mesh[];
@@ -74,6 +77,24 @@ export class Presence {
   showFront(): void {
     const { x, z } = this.rig.camera.position;
     this.rig.walker.turnTo({ x, z });
+  }
+
+  /** 正騎著車 */
+  get riding(): boolean {
+    return this.seating !== null;
+  }
+
+  /** 車子現在多快，0 到 1 */
+  get effort(): number {
+    return this.seating?.effort ?? 0;
+  }
+
+  /** 騎上去；null 是下車，站到車子旁邊 */
+  ride(seating: Seating | null): void {
+    const { walker } = this.rig;
+    if (this.seating) walker.place(this.seating.door, this.seating.heading);
+    this.seating = walker.mount = seating;
+    this.pose(seating ? 'rest' : 'stand');
   }
 
   get posture(): Posture {
@@ -124,7 +145,7 @@ export class Presence {
   /** 做一個動作；正在做別的、或躺在地上就不行 */
   perform(gesture: Gesture): boolean {
     const { figure } = this;
-    if (!figure || figure.performer.busy || figure.performer.down) return false;
+    if (!figure || this.seating || figure.performer.busy || figure.performer.down) return false;
     this.pose('stand');
     figure.perform(gesture);
     if (gesture === 'roll') this.rig.walker.dash(figure.lengthOf('roll') * 0.8);
@@ -192,7 +213,9 @@ export class Presence {
     this.tread(dt);
     this.clearSight();
     figure.update(walker, dt);
+    if (this.seating) sitOn(figure, this.seating);
     figure.face.show({ blink: blinkAt(performance.now() / 1000, 0), smile: 0.2 });
+    if (this.seating) return;
     const { x, z } = walker.at;
     figure.group.visible =
       camera.position.distanceTo(new THREE.Vector3(x, walker.head, z)) > TOO_CLOSE;

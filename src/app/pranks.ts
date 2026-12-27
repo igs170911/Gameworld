@@ -4,6 +4,7 @@ import { showNote } from '../ui/note';
 import type { Brawl, World } from './brawl';
 import { someone, speak } from './chatter';
 import { nameOf } from './narration';
+import { isStranger, lootOf } from './strangers';
 import { ME } from './table';
 
 const FAMILY = [1, 2, 3] as const;
@@ -36,17 +37,20 @@ export class Pranks {
     stage.me.pose('guard');
     family.tell([speak(seat, 'mugged', Math.random)]);
     this.agenda.after(TIMES.handOver, () => {
-      const seeds = LOOT.least + Math.floor(Math.random() * LOOT.more);
-      settle({ from: seat, to: ME, seeds });
       sound.make('grab');
-      showNote(`搶到${nameOf(seat)} ${seeds} 顆瓜子`);
+      if (isStranger(seat)) showNote(`搶到${nameOf(seat)}${lootOf(Math.random)}`);
+      else {
+        const seeds = LOOT.least + Math.floor(Math.random() * LOOT.more);
+        settle({ from: seat, to: ME, seeds });
+        showNote(`搶到${nameOf(seat)} ${seeds} 顆瓜子`);
+      }
       stage.me.pose('stand');
       this.brawl.commit('rob');
     });
   }
 
   crackers(): void {
-    if (this.world.stage.scuffle.arsenal.takeCrackers()) showNote('拿好鞭炮了，按「丟」點火丟出去');
+    if (this.world.stage.arsenal.takeCrackers()) showNote('拿好鞭炮了，按「丟」點火丟出去');
     else showNote('手上要先空出來');
   }
 

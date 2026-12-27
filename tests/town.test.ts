@@ -1,9 +1,10 @@
 import * as fc from 'fast-check';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { keepClear, roomToFall } from '../src/scene/collide';
 import { roomBehind } from '../src/scene/follow';
 import type { Spot } from '../src/scene/terrain';
-import { arrive, within } from '../src/scene/terrain';
+import { bounceOff, groundAt } from '../src/scene/props/ground';
+import { arrive, facing, within } from '../src/scene/terrain';
 import { CENTRE, FLOOR, OUTLOOK, SOLIDS, STREET_GROUND } from '../src/scene/town/ground';
 import { alongRoad, onRoad } from '../src/scene/town/road';
 
@@ -49,6 +50,63 @@ describe('門外的街道', () => {
         expect(isInside(roomToFall(keepClear(spot), heading))).toBe(false);
       }),
     );
+  });
+});
+
+describe('丟出去的東西', () => {
+  const [x, z] = [(left + right) / 2, (back + front) / 2];
+  const block = { x, z, halfX: 10, halfZ: 4, turn: 0.6, top: 20 };
+  const [cos, sin] = facing(block);
+  const beside = (along: number, across: number, y: number) => {
+    return { x: x + along * cos - across * sin, y, z: z + along * sin + across * cos };
+  };
+  beforeAll(() => {
+    arrive({ ...STREET_GROUND, blocks: [block] });
+  });
+  afterAll(() => {
+    arrive(STREET_GROUND);
+  });
+
+  it('落在斜著擺的東西上面，就停在頂端；旁邊還是地板', () => {
+    expect(groundAt(beside(8, 3, 25), 25)).toBe(20);
+    expect(groundAt(beside(8, 3, 0), 0)).toBe(FLOOR);
+    expect(groundAt(beside(8, 6, 25), 25)).toBe(FLOOR);
+  });
+
+  it('撞到側面會從最近的那一面彈出去，越彈越慢', () => {
+    for (const [along, across] of [
+      [0, 3.5],
+      [0, -3.5],
+      [9.5, 0],
+      [-9.5, 0],
+    ] as const) {
+      const at = beside(along, across, 0);
+      const speed = { x: x - at.x, y: 0, z: z - at.z };
+      const before = Math.hypot(speed.x, speed.z);
+      expect(bounceOff(at, speed, 0, 0.5)).toBe(true);
+      const [a, b] = within(block, at);
+      expect(Math.abs(a) >= 9.99 || Math.abs(b) >= 3.99).toBe(true);
+      expect(speed.x * (at.x - x) + speed.z * (at.z - z)).toBeGreaterThan(0);
+      expect(Math.hypot(speed.x, speed.z)).toBeLessThan(before);
+    }
+  });
+
+  it('從上面飛過去不會碰到；已經往外飛就不改方向', () => {
+    const over = beside(0, 0, 30);
+    expect(bounceOff(over, { x: 1, y: 0, z: 0 }, 30, 0.5)).toBe(false);
+    const away = beside(0, 3.5, 0);
+    const speed = { x: -sin, y: 0, z: cos };
+    expect(bounceOff(away, speed, 0, 0.5)).toBe(true);
+    expect(speed).toEqual({ x: -sin, y: 0, z: cos });
+  });
+
+  it('飛出地圖邊緣會彈回來', () => {
+    const at = { x: right + 5, y: 0, z: back - 5 };
+    const speed = { x: 4, y: 0, z: -4 };
+    expect(bounceOff(at, speed, 0, 0.5)).toBe(true);
+    expect(at.x).toBeLessThan(right);
+    expect(at.z).toBeGreaterThan(back);
+    expect(speed).toEqual({ x: -2, y: 0, z: 2 });
   });
 });
 

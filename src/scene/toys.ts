@@ -29,6 +29,8 @@ const EACH: ReadonlySet<Movable> = new Set([
   'altar',
 ]);
 
+const isMovable = (thing: Touch['thing']): thing is Movable => thing in MOTIONS;
+
 /** 客廳裡每樣能摸的東西 */
 export class Toys {
   readonly fireworks = new Fireworks();
@@ -62,7 +64,7 @@ export class Toys {
     }
     if (thing === 'orange') this.eatOrange(eye);
     else if (thing === 'window') this.fireworks.start();
-    else if (thing !== 'seat') this.wiggle(thing, part);
+    else if (isMovable(thing)) this.wiggle(thing, part);
     return { thing };
   }
 

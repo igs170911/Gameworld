@@ -3,7 +3,7 @@ import { CARD_FONT, drawAtlas, smallSprite } from '../art/cardAtlas';
 import { ZODIAC } from '../rules/config';
 import { CardTable } from '../scene/cardTable';
 import { Home } from '../scene/home';
-import { fetchTeam } from '../scene/scuffle';
+import { fetchTeam } from '../scene/family';
 import { Stage } from '../scene/stage';
 import { find } from '../ui/dom';
 import { closeSheet, openSheet, wireSettings, wireSheets } from '../ui/sheets';
@@ -14,6 +14,7 @@ import type { Shelf } from '../ui/clips';
 import { Clips } from '../ui/clips';
 import { Music } from '../ui/music';
 import { Sound } from '../ui/sound';
+import { wirePedals } from '../ui/pedals';
 import { Speaker } from '../ui/speaker';
 import { wireStick } from '../ui/stick';
 import { Voice } from '../ui/voice';
@@ -130,13 +131,16 @@ async function boot(): Promise<void> {
   const music = new Music(speaker);
   const family = new Family(stage, voice);
   const controller = new Controller({ table, cards, stage, sound, family });
-  const { roam, update } = goWild({ stage, sound, family, controller });
+  const { roam, driving, update } = goWild({ stage, sound, family, controller });
   wireSheets();
   wireSettingsTo(table, { sound, voice, music });
   wireTop(controller, roam);
   wireCanvas(canvas, stage, roam);
   wireStick((ahead, aside) => {
-    stage.steer(ahead, aside);
+    driving.steer(ahead, aside);
+  });
+  wirePedals((ahead) => {
+    driving.press(ahead);
   });
   controller.resize();
   runLoop(stage, controller, roam, update);

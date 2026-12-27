@@ -8,6 +8,7 @@ import {
   whileWaiting,
 } from '../src/app/chatter';
 import { BANTER, LINES } from '../src/app/lines';
+import street from '../src/app/street.json';
 import { offersFor } from '../src/app/offers';
 import { reactTo } from '../src/app/touches';
 import index from '../src/ui/assets/audio.json';
@@ -37,10 +38,13 @@ describe('家人說的話', () => {
       Object.values(lines).flatMap((list) => list.map((text) => clipOf(i + 1, text))),
     );
     const bickering = BANTER.flat().map(({ seat, text }) => clipOf(seat, text));
-    const answers = [1, 2, 3].flatMap((seat) =>
+    const strangers = street.flatMap(({ hello, hurt, angry }, i) =>
+      [...hello, ...hurt, ...angry].map((text) => clipOf(i + 4, text)),
+    );
+    const answers = [1, 2, 3, 4, 5, 6].flatMap((seat) =>
       offersFor(seat).flatMap(({ replies }) => replies.map((text) => clipOf(seat, text))),
     );
-    const spoken = new Set([...topics, ...bickering, ...answers]);
+    const spoken = new Set([...topics, ...bickering, ...strangers, ...answers]);
     expect([...spoken].sort()).toEqual(Object.keys(index.voices).sort());
   });
 

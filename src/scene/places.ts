@@ -1,5 +1,5 @@
 import type { Seat } from '../rules/types';
-import type { Spot3, Who } from './cast';
+import type { Kin, Spot3 } from './cast';
 import type { Terrain } from './terrain';
 
 export type PictureName =
@@ -17,7 +17,7 @@ export type PictureName =
 
 /** 牌桌邊的一張椅子和坐在上面的人；y 是坐著時頭的高度 */
 interface Chair extends Spot3 {
-  readonly who: Who;
+  readonly who: Kin;
   readonly seat: Seat;
   /** 面向的角度，0 是面向你 */
   readonly heading: number;

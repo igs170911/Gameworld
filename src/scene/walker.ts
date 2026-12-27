@@ -23,7 +23,25 @@ const BEHIND_CHAIR = 13.5;
 /** 搖桿推超過這個就用跑的 */
 const JOG = 0.8;
 
+interface Push {
+  readonly ahead: number;
+  readonly aside: number;
+  readonly dt: number;
+}
+
 const apart = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** 騎著、開著的東西：位置和方向由它決定 */
+export interface Mount {
+  readonly at: Spot;
+  readonly heading: number;
+  /** 鏡頭看多高、離多遠 */
+  readonly head: number;
+  readonly distance: number;
+  /** 現在多快，0 到 1 */
+  readonly effort: number;
+  drive(ahead: number, aside: number, dt: number): void;
+}
 
 /** 玩家的身體：坐著、站著走、坐沙發 */
 export class Walker {
@@ -35,6 +53,8 @@ export class Walker {
   speed = 0;
   /** 身體面向哪裡，0 是背對牌桌那面牆的反方向（+z） */
   heading = Math.PI;
+  /** 正騎著什麼；用走的就沒有 */
+  mount: Mount | null = null;
   private goal: Spot | null = null;
   private dashing = 0;
 
@@ -95,6 +115,10 @@ export class Walker {
 
   /** ahead 往前、aside 往右，-1 到 1；yaw 是面向的角度，往左轉為正 */
   step(ahead: number, aside: number, yaw: number, dt: number): void {
+    if (this.mount) {
+      this.ride(this.mount, { ahead, aside, dt });
+      return;
+    }
     const pushing = Math.hypot(ahead, aside);
     const { x, z } = this.at;
     const upright = pushing > JOG ? 'run' : 'walk';
@@ -111,6 +135,15 @@ export class Walker {
       );
     } else if (this.goal) this.approach(this.goal, dt);
     this.speed = dt > 0 ? Math.hypot(this.at.x - x, this.at.z - z) / dt : 0;
+  }
+
+  private ride(mount: Mount, { ahead, aside, dt }: Push): void {
+    mount.drive(ahead, aside, dt);
+    this.at = mount.at;
+    this.heading = mount.heading;
+    this.head = mount.head;
+    this.speed = 0;
+    this.goal = null;
   }
 
   private approach(goal: Spot, dt: number): void {

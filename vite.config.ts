@@ -13,9 +13,9 @@ export default defineConfig({
       include: [
         'src/rules/**',
         'src/ai/**',
-        'src/app/{closet,session,table,narration,resultView,storage,chatter,touches,offers,fresh,mischief}.ts',
+        'src/app/{closet,session,table,narration,resultView,storage,chatter,touches,offers,fresh,mischief,lines,strangers}.ts',
         'src/ui/{clips,spread}.ts',
-        'src/scene/town/{ground,road}.ts',
+        'src/scene/town/{ground,road,vehicle,traffic,rides}.ts',
         'src/scene/layout.ts',
         'src/scene/handLayout.ts',
         'src/scene/{view,cast,walker,collide,terrain,nearby,follow,route}.ts',

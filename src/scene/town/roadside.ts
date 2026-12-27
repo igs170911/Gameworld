@@ -1,0 +1,96 @@
+import type * as THREE from 'three';
+import type { Fighter } from '../fists';
+import type { Presence } from '../presence';
+import type { Scuffle } from '../scuffle';
+import type { Stock } from '../stock';
+import type { Spot } from '../terrain';
+import type { Touch } from '../things';
+import { thingOf } from '../things';
+import type { Clutter } from './clutter';
+import type { Garage } from './garage';
+import type { Traffic } from './traffic';
+import type { Vehicle } from './vehicle';
+import { HARD } from './vehicle';
+
+/** 多遠還聽得到喇叭 */
+const EARSHOT = 600;
+/** 被車撞到有多痛：一下就倒 */
+const RAM = 9;
+
+interface World {
+  readonly me: Presence;
+  readonly garage: Garage;
+  readonly clutter: Clutter;
+  readonly traffic: Traffic;
+}
+
+/** 路邊能動的東西：雜物、停著的車、開過去的車 */
+export class Roadside implements Stock {
+  onNoise: Stock['onNoise'] = () => undefined;
+  /** 你正在騎哪一台 */
+  private riding: Vehicle | null = null;
+
+  constructor(private readonly world: World) {
+    world.traffic.onHonk = (at) => {
+      if (this.hears(at)) this.onNoise('honk');
+    };
+    world.traffic.onPass = () => {
+      this.onNoise('pass');
+    };
+  }
+
+  loose(): THREE.Mesh[] {
+    return this.world.clutter.loose();
+  }
+
+  /** 踢車子：晃一下，汽車還會叫 */
+  bump(me: Fighter): 'metal' | null {
+    const vehicle = this.world.garage.ahead(me);
+    if (!vehicle) return null;
+    if (vehicle.spec.alarm && !vehicle.alarmed) this.onNoise('alarm');
+    vehicle.knock();
+    return 'metal';
+  }
+
+  occupied(): boolean {
+    return false;
+  }
+
+  /** 按喇叭 */
+  touch(part: string): Touch | null {
+    const thing = thingOf(part);
+    return thing === 'scooter' || thing === 'car' || thing === 'bicycle' ? { thing } : null;
+  }
+
+  /** 借你騎；null 是下車 */
+  lend(part: string | null): Vehicle | null {
+    this.riding?.occupy(false);
+    this.riding = part === null ? null : this.world.garage.find(part);
+    const { riding, world } = this;
+    if (!riding) return null;
+    world.traffic.release(riding);
+    riding.occupy(true);
+    riding.onCrash = () => {
+      this.onNoise('crash');
+    };
+    return riding;
+  }
+
+  update(dt: number, scuffle: Scuffle): void {
+    const { me, garage, clutter, traffic } = this.world;
+    traffic.update(dt, [me.at, ...scuffle.folk.map(({ at }) => at)]);
+    garage.update(dt);
+    clutter.update(dt);
+    const { riding } = this;
+    if (!riding || Math.abs(riding.speed) < HARD) return;
+    for (const folk of scuffle.folk)
+      if (folk.temper.awake && riding.covers(folk.at, 1.5)) scuffle.hurt(folk, RAM, 'thing');
+    const { heading, speed } = riding;
+    scuffle.plough({ heading, speed, covers: (spot) => riding.covers(spot, 1) });
+  }
+
+  private hears({ x, z }: Spot): boolean {
+    const { at } = this.world.me;
+    return Math.hypot(x - at.x, z - at.z) < EARSHOT;
+  }
+}

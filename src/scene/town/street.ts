@@ -55,6 +55,7 @@ function shape(piece: Piece, body: ArrayBuffer): THREE.BufferGeometry {
 
 interface Street {
   readonly group: THREE.Group;
+  readonly weather: Weather;
   /** 風吹過去，葉子動一動 */
   breathe(time: number): void;
 }
@@ -74,11 +75,13 @@ export async function layStreet(pictures: Pictures, haze: string): Promise<Stree
     const material = surface(piece, pictures.get(pictureOf(piece.name)) ?? null, weather);
     const mesh = new THREE.Mesh(shape(piece, body), material);
     mesh.name = piece.name;
+    mesh.receiveShadow = material.lights;
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
   }
   return {
     group,
+    weather,
     breathe: (time) => {
       weather.time.value = time;
     },

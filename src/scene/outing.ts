@@ -1,8 +1,12 @@
 import type * as THREE from 'three';
 import type { CameraRig } from './cameraRig';
+import type { Actor } from './cast';
 import type { Presence } from './presence';
 import type { Sight } from './sight';
+import type { Seating } from './rider';
+import type { Fracas, Scuffle } from './scuffle';
 import type { Spot, Terrain } from './terrain';
+import type { Touch } from './things';
 import { arrive, here } from './terrain';
 
 /** 站在哪、面向哪裡 */
@@ -19,8 +23,17 @@ export interface Outdoors {
   readonly haze: THREE.Fog;
   /** 天空的光，照在人身上 */
   readonly surroundings: THREE.Texture;
+  /** 太陽，畫質不夠時不算影子 */
+  readonly sun: THREE.Light;
+  /** 路人，和路邊能動的東西 */
+  readonly scuffle: Scuffle;
   hit(ray: THREE.Raycaster): THREE.Intersection | null;
-  update(time: number, at: Spot): void;
+  touch(part: string): Touch | null;
+  /** 站在這裡，手邊有哪台車 */
+  beside(at: Spot): string | null;
+  /** 騎這台車；null 是下車 */
+  ride(part: string | null): Seating | null;
+  update(time: number, dt: number): void;
 }
 
 interface Parts {
@@ -28,8 +41,11 @@ interface Parts {
   readonly rig: CameraRig;
   readonly me: Presence;
   readonly sight: Sight;
+  readonly family: readonly Actor[];
   /** 屋裡的燈、家具和人，出門就不畫 */
   readonly indoors: readonly THREE.Object3D[];
+  readonly onFracas: (what: Fracas) => void;
+  readonly onSun: (sun: THREE.Light) => void;
 }
 
 /** 客廳大門裡面 */
@@ -48,11 +64,18 @@ export class Outing {
     return this.home !== null;
   }
 
+  /** 外面的人；在家就沒有 */
+  get scuffle(): Scuffle | null {
+    return this.out ? (this.town?.scuffle ?? null) : null;
+  }
+
   /** 先把外面下載好，還沒走出去 */
   async prepare(): Promise<void> {
     if (this.town) return;
     const { openTown } = await import('./town/town');
-    this.town = await openTown();
+    this.town = await openTown(this.parts.me);
+    this.town.scuffle.onFracas = this.parts.onFracas;
+    this.parts.onSun(this.town.sun);
   }
 
   leaveHome(): void {
@@ -63,18 +86,28 @@ export class Outing {
     this.stand(town.doorstep, SIGHT.town);
   }
 
-  /** 走回客廳；back 是人要站在門口，不然就直接回座位 */
-  comeHome(back = true): void {
+  /** 走回客廳，站在門口；要直接坐回位子的話，鏡頭也從這裡移過去 */
+  comeHome(): void {
     if (!this.home) return;
+    this.ride(null);
     arrive(this.home);
     this.home = null;
     this.swap(null);
-    if (back) this.stand(INSIDE, SIGHT.home);
-    else this.parts.rig.see(SIGHT.home);
+    this.stand(INSIDE, SIGHT.home);
   }
 
-  update(time: number): void {
-    if (this.out) this.town?.update(time, this.parts.me.at);
+  /** 摸外面的東西 */
+  touch(part: string): Touch | null {
+    return this.town?.touch(part) ?? null;
+  }
+
+  /** 騎上去；null 是下來 */
+  ride(part: string | null): void {
+    this.parts.me.ride(this.town?.ride(part) ?? null);
+  }
+
+  update(time: number, dt: number): void {
+    if (this.out) this.town?.update(time, dt);
   }
 
   private swap(town: Outdoors | null): void {
@@ -87,6 +120,7 @@ export class Outing {
     }
     scene.fog = town?.haze ?? null;
     sight.town = town;
+    sight.actors = town?.scuffle.actors ?? this.parts.family;
     me.light(town?.surroundings ?? null);
   }
 

@@ -76,7 +76,7 @@ export class Controller {
   }
 
   placeTags(): void {
-    const spots = [1, 2, 3].map((seat) => {
+    const spots = this.stage.scuffle.actors.map(({ seat }) => {
       const { x, y, behind } = this.stage.sight.tagPoint(seat);
       return { seat, x: x * window.innerWidth, y: y * window.innerHeight, behind };
     });
@@ -159,7 +159,7 @@ export class Controller {
 
   private readonly advance = (): void => {
     // 有人離開位子就等他回來
-    if (this.stage.scuffle.someoneUp) {
+    if (this.stage.someoneUp) {
       this.schedule(PACE.fast);
       return;
     }

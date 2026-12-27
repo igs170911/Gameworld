@@ -2,12 +2,13 @@ import type { Stage } from '../scene/stage';
 import { say } from '../ui/hud';
 import type { Voice } from '../ui/voice';
 import type { Remark } from './chatter';
+import { isStranger } from './strangers';
 
 const PAUSE = 0.35;
 
 /** 家人開口：對話泡泡、聲音、嘴巴和表情一起來 */
 export class Family {
-  /** 你出門了，家人講話聽不到 */
+  /** 你出門了：聽得到路人，聽不到家人 */
   away = false;
   private busyUntil = 0;
 
@@ -24,10 +25,11 @@ export class Family {
 
   /** 重要的話（胡牌、偷看被抓）：打斷別人，馬上講 */
   tell(remarks: readonly Remark[]): void {
-    if (remarks.length === 0 || this.away) return;
+    const heard = remarks.filter(({ seat, text }) => text !== '' && isStranger(seat) === this.away);
+    if (heard.length === 0) return;
     this.voice.hush();
     let wait = 0;
-    for (const remark of remarks) {
+    for (const remark of heard) {
       window.setTimeout(() => {
         this.open(remark);
       }, wait * 1000);

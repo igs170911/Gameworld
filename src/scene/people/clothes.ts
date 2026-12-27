@@ -50,6 +50,12 @@ export const CLOTHES = {
   cousin_sweater: over('米白毛衣', KNITWEAR),
   cousin_jeans: wear('bottom', '淺色牛仔褲', DENIM),
   cousin_shoes: wear('shoes', '娃娃鞋'),
+  farmer_shirt: wear('top', '灰藍工作衫'),
+  farmer_pants: wear('bottom', '卡其長褲'),
+  farmer_shoes: wear('shoes', '舊皮鞋'),
+  auntie_cardigan: wear('top', '墨綠針織外套', KNITWEAR),
+  auntie_pants: wear('bottom', '深色長褲'),
+  auntie_shoes: wear('shoes', '墨綠涼鞋'),
 } as const satisfies Readonly<Record<string, Garment>>;
 export type ClothId = keyof typeof CLOTHES;
 

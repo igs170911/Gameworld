@@ -1,4 +1,5 @@
 import type { Stage } from '../scene/stage';
+import { hideBubbles } from '../ui/hud';
 import { showNote } from '../ui/note';
 import type { Sound } from '../ui/sound';
 import type { Brawl } from './brawl';
@@ -35,6 +36,8 @@ export class Journey {
       this.brawl.begin(false);
       this.world.family.away = true;
       this.world.stage.outing.leaveHome();
+      hideBubbles();
+      this.brawl.begin(true);
       this.world.sound.hearOutside(true);
     }, '到外面了，走回家門口就能進屋');
   }
@@ -54,7 +57,8 @@ export class Journey {
 
   private arrive(walking: boolean): void {
     const { stage, sound, family } = this.world;
-    stage.outing.comeHome(walking);
+    stage.outing.comeHome();
+    hideBubbles();
     family.away = false;
     sound.hearOutside(false);
     if (walking) this.brawl.begin(true);

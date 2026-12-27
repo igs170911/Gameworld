@@ -22,3 +22,23 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+----------------------------------------------------------------------
+Vehicles / 車輛模型
+
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Changes for all of them: reduced, repainted, badges and number plates removed,
+textures repacked.
+
+- "TVS Jupiter Grande Scooter" by Shyam Barange
+  https://sketchfab.com/3d-models/ec06d06938f24660bb244712ac82f1ad
+
+- "Nissan Sylphy ev 2018" by Davidson
+  https://sketchfab.com/3d-models/26b14a10024e4a3ca5f27af75b0d6d88
+
+- "Mitsubishi Minicab 2005" by own.guest
+  https://sketchfab.com/3d-models/0203f5e1bda44380914a2280e4d99689
+
+- "Bike" by krichwow
+  https://sketchfab.com/3d-models/f256203558c24ea09385a861b917c75a

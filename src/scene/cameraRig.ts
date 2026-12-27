@@ -3,6 +3,7 @@ import { roomBehind } from './follow';
 import type { Spot } from './terrain';
 import type { Insets, ViewMode } from './view';
 import { EYE, frameView, radians } from './view';
+import type { Mount } from './walker';
 import { Walker } from './walker';
 
 const NONE: Insets = { top: 0, bottom: 0 };
@@ -22,6 +23,8 @@ const RISE = 1.4;
 const PACE = { rising: 2.8, walking: 7 } as const;
 /** 坐沙發時鏡頭在前面，看得到自己 */
 const SOFA_YAW = radians(62);
+/** 鏡頭多快轉到車子後面 */
+const TRAIL = 1.6;
 /** 走動時鏡頭離頭多遠、往右肩偏多少 */
 const BEHIND = { distance: 15, shoulder: 2.4, skin: 0.4 } as const;
 
@@ -127,6 +130,7 @@ export class CameraRig {
     const { now, framing, camera, walker } = this;
     if (this.mode === 'walk' && !this.frozen)
       walker.step(this.push.ahead, this.push.aside, now.yaw, dt);
+    if (walker.mount) this.trail(walker.mount, dt);
     this.rising = Math.max(0, this.rising - dt);
     const ease = 1 - Math.exp(-dt * (this.rising > 0 ? PACE.rising : PACE.walking));
     now.yaw += (this.yaw - now.yaw) * ease;
@@ -141,6 +145,12 @@ export class CameraRig {
     camera.updateMatrixWorld();
   }
 
+  /** 騎車、開車時鏡頭慢慢轉到車子後面 */
+  private trail({ heading }: Mount, dt: number): void {
+    const turn = heading - Math.PI - this.yaw;
+    this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * TRAIL));
+  }
+
   /** 頭現在在哪：家人會看著這裡 */
   get head(): THREE.Vector3 {
     return this.now.head;
@@ -151,7 +161,10 @@ export class CameraRig {
     const { camera, now } = this;
     const right = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation);
     const back = new THREE.Vector3(0, 0, 1).applyEuler(camera.rotation);
-    const { distance, shoulder, skin } = BEHIND;
+    const { mount } = this.walker;
+    const { skin } = BEHIND;
+    // 車子比人大，退遠一點，也不用偏到旁邊
+    const { distance, shoulder } = mount ? { distance: mount.distance, shoulder: 0 } : BEHIND;
     const aside = roomBehind(now.head, right, shoulder * share);
     const start = now.head.clone().addScaledVector(right, aside);
     const far = Math.max(0, roomBehind(start, back, distance * share + skin) - skin * share);

@@ -1,5 +1,5 @@
-import type { Shelf } from '../terrain';
-import { here } from '../terrain';
+import type { Block, Shelf } from '../terrain';
+import { facing, here, within as measure } from '../terrain';
 
 /** 平面座標，y 往上 */
 interface Point {
@@ -20,7 +20,8 @@ export function groundAt(at: Point, bottom: number): number {
   const onTable = Math.hypot(at.x - table.x, at.z - table.z) < table.radius;
   if (onTable && bottom > table.under) return table.top;
   const block = shelves.find((b) => within(b, at) && bottom > b.top - LIP);
-  return block ? block.top : room.floor;
+  if (block) return block.top;
+  return under(at, (top) => bottom > top - LIP)?.top ?? room.floor;
 }
 
 /** 撞到牆或櫃子側面：推出去、速度反彈。直接改 at 和 speed */
@@ -29,7 +30,7 @@ export function bounceOff(at: Point, speed: Point, bottom: number, bounce: numbe
   const hitZ = keepIn(at, speed, 'z', bounce);
   const { shelves, room } = here();
   const block = shelves.find((b) => within(b, at) && bottom <= b.top - LIP);
-  if (!block) return hitX || hitZ;
+  if (!block) return bounceOffWall(at, speed, bottom, bounce) || hitX || hitZ;
   const gaps = [
     { axis: 'x', edge: block.low[0] },
     { axis: 'x', edge: block.high[0] },
@@ -48,6 +49,34 @@ export function bounceOff(at: Point, speed: Point, bottom: number, bounce: numbe
   if (!first) return true;
   at[first.axis] = first.edge;
   speed[first.axis] *= -bounce;
+  return true;
+}
+
+/** 斜著擺的房子、車子：shelves 只記正的，斜的看 blocks */
+function under(at: Point, tall: (top: number) => boolean): Block | undefined {
+  return here().blocks.find((block) => {
+    if (block.turn === undefined || block.top === undefined || !tall(block.top)) return false;
+    const [along, across] = measure(block, at);
+    return Math.abs(along) < block.halfX && Math.abs(across) < block.halfZ;
+  });
+}
+
+function bounceOffWall(at: Point, speed: Point, bottom: number, bounce: number): boolean {
+  const block = under(at, (top) => bottom <= top - LIP);
+  if (!block) return false;
+  const [along, across] = measure(block, at);
+  const [overX, overZ] = [block.halfX - Math.abs(along), block.halfZ - Math.abs(across)];
+  const [cos, sin] = facing(block);
+  // 從比較近的那一面推出去；[ux, uz] 是那一面朝外的方向
+  const side = overX < overZ ? Math.sign(along) || 1 : Math.sign(across) || 1;
+  const [ux, uz] = overX < overZ ? [cos * side, sin * side] : [-sin * side, cos * side];
+  const push = Math.min(overX, overZ);
+  at.x += ux * push;
+  at.z += uz * push;
+  const into = speed.x * ux + speed.z * uz;
+  if (into >= 0) return true;
+  speed.x -= ux * into * (1 + bounce);
+  speed.z -= uz * into * (1 + bounce);
   return true;
 }
 

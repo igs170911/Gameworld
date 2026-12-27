@@ -40,3 +40,18 @@ export function onRoad(at: Spot): { u: number; v: number } {
     v: ((across + half) * metre + line * row) / size,
   };
 }
+
+/** 沿著路 ahead 公尺、離路中線 aside 公尺的地方，和路在那裡往哪個方向 */
+export function besideRoad(ahead: number, aside: number): Spot & { readonly along: number } {
+  const place = Math.min(CENTRE.length - 2, Math.max(0, Math.floor((ahead - FIRST) / EACH)));
+  const [start, end] = [CENTRE[place], CENTRE[place + 1]];
+  if (!start || !end) return { x: 0, z: 0, along: 0 };
+  const share = (ahead - FIRST) / EACH - place;
+  const [dx, dz] = [end.x - start.x, end.z - start.z];
+  const length = Math.hypot(dx, dz);
+  return {
+    x: start.x + dx * share - (dz / length) * aside * 10,
+    z: start.z + dz * share + (dx / length) * aside * 10,
+    along: Math.atan2(dx, dz),
+  };
+}

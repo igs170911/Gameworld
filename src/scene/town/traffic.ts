@@ -1,0 +1,111 @@
+import type { Spot } from '../terrain';
+import type { Garage } from './garage';
+import { alongRoad, besideRoad } from './road';
+import type { Vehicle } from './vehicle';
+
+/** 從哪裡開進來、開到哪裡消失（沿路公尺） */
+const ENDS = { from: -70, to: 330 } as const;
+/** 靠右走，離路中線幾公尺 */
+const LANE = 2.4;
+const SPEED = 92;
+const PULL = { go: 30, stop: 110 } as const;
+/** 前面多少公尺內有人就煞車；左右幾公尺算在路上 */
+const CAREFUL = { ahead: 13, aside: 1.9 } as const;
+/** 下一台隔幾秒來 */
+const GAP = { least: 6, more: 14 } as const;
+/** 等多久按一次喇叭 */
+const PATIENCE = { first: 1.2, again: 4 } as const;
+
+/** 開到你前面幾公尺開始有聲音 */
+const COMING = 16;
+
+interface Trip {
+  readonly car: Vehicle;
+  ahead: number;
+  way: 1 | -1;
+  waiting: number;
+  resting: number;
+}
+
+/** 路上開過去的車：看到人會停、等不耐煩會按喇叭 */
+export class Traffic {
+  onHonk: (at: Spot) => void = () => undefined;
+  /** 快要從第一個人（你）旁邊開過去了 */
+  onPass: () => void = () => undefined;
+  private readonly trips: Trip[];
+
+  constructor(
+    garage: Garage,
+    private readonly random: () => number,
+  ) {
+    const cars = [garage.build('sedan', '#e8e6e0'), garage.build('pickup', '#a9c1d6')];
+    this.trips = cars.map((car, i) => ({
+      car,
+      ahead: ENDS.from,
+      way: i % 2 === 0 ? 1 : -1,
+      waiting: 0,
+      resting: 4 + i * 12,
+    }));
+    for (const trip of this.trips) this.start(trip);
+  }
+
+  /** 路上的人和你騎的車在哪 */
+  update(dt: number, people: readonly Spot[]): void {
+    const spots = people.map((spot) => alongRoad(spot));
+    for (const trip of this.trips) {
+      trip.resting -= dt;
+      if (trip.resting > 0) continue;
+      this.go(trip, dt, spots);
+    }
+  }
+
+  /** 被你開走了，就不再自己跑 */
+  release(car: Vehicle): void {
+    const i = this.trips.findIndex((trip) => trip.car === car);
+    if (i >= 0) this.trips.splice(i, 1);
+  }
+
+  private go(trip: Trip, dt: number, people: readonly { ahead: number; aside: number }[]): void {
+    const { car, way } = trip;
+    const [front] = car.spec.half;
+    const stuck = people.some(({ ahead, aside }) => {
+      const gap = (ahead - trip.ahead) * way - front / 10;
+      return gap > -1 && gap < CAREFUL.ahead && Math.abs(aside - LANE * way) < CAREFUL.aside;
+    });
+    const change = stuck ? -PULL.stop * dt : PULL.go * dt;
+    car.speed = Math.min(SPEED, Math.max(0, car.speed + change));
+    if (stuck && car.speed === 0) this.honk(trip, dt);
+    else trip.waiting = PATIENCE.first;
+    this.pass(trip, people[0]?.ahead ?? Infinity, (car.speed * dt) / 10);
+    trip.ahead += (car.speed * dt * way) / 10;
+    if (trip.ahead < ENDS.from || trip.ahead > ENDS.to) {
+      trip.way = way === 1 ? -1 : 1;
+      trip.resting = GAP.least + GAP.more * this.random();
+      this.start(trip);
+    } else this.put(trip);
+  }
+
+  /** 這一步剛好開到你前面十幾公尺 */
+  private pass({ ahead, way }: Trip, you: number, step: number): void {
+    const gap = (you - ahead) * way - COMING;
+    if (gap >= 0 && gap < step) this.onPass();
+  }
+
+  private honk(trip: Trip, dt: number): void {
+    trip.waiting -= dt;
+    if (trip.waiting > 0) return;
+    trip.waiting = PATIENCE.again;
+    this.onHonk(trip.car.at);
+  }
+
+  private start(trip: Trip): void {
+    trip.ahead = trip.way === 1 ? ENDS.from : ENDS.to;
+    trip.car.speed = SPEED;
+    this.put(trip);
+  }
+
+  private put({ car, ahead, way }: Trip): void {
+    const { x, z, along } = besideRoad(ahead, LANE * way);
+    car.park({ x, z, heading: way === 1 ? along : along + Math.PI });
+  }
+}

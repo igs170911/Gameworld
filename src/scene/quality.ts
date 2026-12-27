@@ -18,15 +18,19 @@ export class Quality {
   private level = 0;
   private frames = -WARM_UP;
   private total = 0;
+  private readonly lamps: THREE.Light[] = [];
 
-  constructor(
-    private readonly renderer: THREE.WebGLRenderer,
-    private readonly lamp: THREE.Light,
-  ) {
+  constructor(private readonly renderer: THREE.WebGLRenderer) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.autoUpdate = false;
     this.apply();
   }
+
+  /** 會照出影子的燈；跟不上時影子先拿掉 */
+  readonly light = (lamp: THREE.Light): void => {
+    this.lamps.push(lamp);
+    this.apply();
+  };
 
   measure(seconds: number): void {
     this.frames++;
@@ -47,6 +51,6 @@ export class Quality {
   private apply(): void {
     const level = LEVELS[this.level] ?? LEVELS[0];
     this.renderer.setPixelRatio(Math.min(level.ratio, window.devicePixelRatio));
-    this.lamp.castShadow = level.shadows;
+    for (const lamp of this.lamps) lamp.castShadow = level.shadows;
   }
 }

@@ -8,10 +8,10 @@ const LYING = 9;
 
 const clamp = (n: number, low: number, high: number): number => Math.min(high, Math.max(low, n));
 
-function pushFrom(block: Block, spot: Spot): Spot {
+function pushFrom(block: Block, spot: Spot, body: number): Spot {
   const [along, across] = within(block, spot);
-  const overX = block.halfX + BODY - Math.abs(along);
-  const overZ = block.halfZ + BODY - Math.abs(across);
+  const overX = block.halfX + body - Math.abs(along);
+  const overZ = block.halfZ + body - Math.abs(across);
   if (overX <= 0 || overZ <= 0) return spot;
   const [a, b] =
     overX < overZ ? [overX * (along < 0 ? -1 : 1), 0] : [0, overZ * (across < 0 ? -1 : 1)];
@@ -19,21 +19,21 @@ function pushFrom(block: Block, spot: Spot): Spot {
   return { x: spot.x + a * cos - b * sin, z: spot.z + a * sin + b * cos };
 }
 
-/** 把位置推到不會穿牆、穿桌子的地方 */
-export function keepClear(spot: Spot): Spot {
+/** 把位置推到不會穿牆、穿桌子的地方；body 是半徑，車子比人大 */
+export function keepClear(spot: Spot, body = BODY): Spot {
   const { rounds, blocks, room } = here();
-  let { x, z } = blocks.reduce((at, block) => pushFrom(block, at), spot);
+  let { x, z } = blocks.reduce((at, block) => pushFrom(block, at, body), spot);
   for (const round of rounds) {
     const distance = Math.hypot(x - round.x, z - round.z);
-    const push = round.radius + BODY - distance;
+    const push = round.radius + body - distance;
     if (push <= 0) continue;
     const [ux, uz] = distance > 0 ? [(x - round.x) / distance, (z - round.z) / distance] : [0, 1];
     x += ux * push;
     z += uz * push;
   }
   return {
-    x: clamp(x, room.left + BODY, room.right - BODY),
-    z: clamp(z, room.back + BODY, room.front - BODY),
+    x: clamp(x, room.left + body, room.right - body),
+    z: clamp(z, room.back + body, room.front - body),
   };
 }
 

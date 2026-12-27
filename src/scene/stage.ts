@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import type { Seat } from '../rules/types';
+import type { Arsenal } from './arsenal';
 import { Atmosphere } from './atmosphere';
 import { CameraRig } from './cameraRig';
-import type { Mood } from './cast';
+import type { Actor, Mood } from './cast';
 import { Confetti } from './celebration';
+import { gatherFamily } from './family';
 import type { Home } from './home';
 import { roomLights } from './lights';
 import { Outing } from './outing';
 import { Presence } from './presence';
 import { Quality } from './quality';
-import { Scuffle } from './scuffle';
+import type { Fracas, Scuffle } from './scuffle';
 import { Sight } from './sight';
 import type { Tabletop } from './tabletop';
 import type { Touch } from './things';
@@ -17,6 +19,10 @@ import { Toys } from './toys';
 import type { Insets, ViewMode } from './view';
 
 const MAX_DT = 0.05;
+/** 你找路人說話，他最多站著等多久 */
+const LISTEN = 12;
+/** 多近才會注意到你 */
+const NOTICE = 60;
 
 /** 點到什麼：家裡的東西、某個人、別人的牌，或走過去的地板 */
 export type Tap = Touch | { readonly thing: 'person'; readonly seat: Seat } | { thing: 'peek' };
@@ -32,8 +38,11 @@ export class Stage {
   private readonly clock = new THREE.Timer();
   /** 畫面上點到什麼 */
   readonly sight: Sight;
-  /** 打架、拿東西、丟東西 */
-  readonly scuffle: Scuffle;
+  /** 打起來的時候通知，在家在外面都一樣 */
+  onFracas: (what: Fracas) => void = () => undefined;
+  /** 家裡能飛的東西 */
+  readonly arsenal: Arsenal;
+  private readonly indoors: Scuffle;
   private away: ReadonlySet<Seat> = new Set();
   /** 走動時的你 */
   readonly me: Presence;
@@ -43,7 +52,7 @@ export class Stage {
 
   constructor(
     canvas: HTMLCanvasElement,
-    private readonly home: Home,
+    home: Home,
     private readonly tabletop: Tabletop,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -51,10 +60,13 @@ export class Stage {
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.autoClear = false;
     const lights = roomLights();
-    this.quality = new Quality(this.renderer, lights.lamp);
+    this.quality = new Quality(this.renderer);
+    this.quality.light(lights.lamp);
     this.toys = new Toys(home);
     this.me = new Presence(this.scene, this.rig, home);
-    this.scuffle = new Scuffle(home, this.me);
+    const { scuffle, arsenal } = gatherFamily(home, this.me);
+    this.indoors = scuffle;
+    this.arsenal = arsenal;
     this.sight = new Sight(this.rig.camera, home, tabletop);
     const indoors = [
       home.group,
@@ -62,12 +74,34 @@ export class Stage {
       this.confetti.group,
       this.toys.fireworks.points,
       this.atmosphere.group,
-      this.scuffle.group,
+      scuffle.group,
       lights.group,
     ];
     this.scene.add(...indoors);
     const { scene, rig, me, sight } = this;
-    this.outing = new Outing({ scene, rig, me, sight, indoors });
+    const onFracas = (what: Fracas): void => {
+      this.onFracas(what);
+    };
+    scuffle.onFracas = onFracas;
+    this.outing = new Outing({
+      ...{ scene, rig, me, sight, indoors, onFracas },
+      family: home.actors,
+      onSun: this.quality.light,
+    });
+  }
+
+  /** 打架、拿東西、丟東西：在家是家人，出門是路人 */
+  get scuffle(): Scuffle {
+    return this.outing.scuffle ?? this.indoors;
+  }
+
+  /** 有家人離開牌桌，牌局要等他 */
+  get someoneUp(): boolean {
+    return this.indoors.folk.some(({ temper }) => !temper.seated);
+  }
+
+  private actor(seat: Seat): Actor | undefined {
+    return this.scuffle.person(seat)?.actor;
   }
 
   setHandVisible(visible: boolean): void {
@@ -97,7 +131,7 @@ export class Stage {
   }
 
   feel(seat: Seat, mood: Mood, seconds?: number): void {
-    this.home.actors.find((actor) => actor.seat === seat)?.feel(mood, seconds);
+    this.actor(seat)?.feel(mood, seconds);
   }
 
   /** 伸手把牌放到桌上 */
@@ -106,7 +140,7 @@ export class Stage {
   }
 
   talk(seat: Seat, seconds: number): void {
-    this.home.actors.find((actor) => actor.seat === seat)?.talk(seconds);
+    this.actor(seat)?.talk(seconds);
   }
 
   /** 點畫面；x 和 y 是 0 到 1 */
@@ -125,6 +159,7 @@ export class Stage {
 
   /** 摸某個零件 */
   private touch(part: string): Touch | null {
+    if (this.outing.out) return this.outing.touch(part);
     const touched = this.toys.touch(part, this.rig.head);
     if (touched?.thing === 'sofa') this.me.rest();
     return touched;
@@ -132,14 +167,15 @@ export class Stage {
 
   /** 你是不是在這個人背後 */
   behind(seat: Seat): boolean {
-    const actor = this.home.actors.find((a) => a.seat === seat);
+    const actor = this.actor(seat);
     return actor !== undefined && this.me.behind(actor);
   }
 
   /** 跟這個人說話時看著他；坐著打牌就不轉頭 */
   face(seat: Seat): void {
-    const actor = this.home.actors.find((a) => a.seat === seat);
+    const actor = this.actor(seat);
     if (!actor) return;
+    this.scuffle.person(seat)?.attend(LISTEN);
     const { x, y, z } = actor.whereabouts;
     this.rig.face(x, y, z);
     this.rig.walker.turnTo({ x, z });
@@ -152,7 +188,7 @@ export class Stage {
 
   /** 掀桌：桌遊散得到處都是，桌上的東西跟著遭殃 */
   flip(): void {
-    this.scuffle.flip();
+    this.arsenal.flip(this.me.heading);
     this.tabletop.scatter();
   }
 
@@ -173,9 +209,11 @@ export class Stage {
 
   /** 家人看著走動的你，坐著打牌時講話才看你；蹲在背後就沒發現 */
   watch(walking: boolean): void {
-    for (const actor of this.home.actors) {
+    for (const actor of this.scuffle.actors) {
       const sneaking = this.me.posture === 'crouch' && this.me.behind(actor);
-      const caring = walking ? !sneaking : actor.talking || actor.mood !== 'calm';
+      const { x, z } = actor.whereabouts;
+      const near = Math.hypot(x - this.me.at.x, z - this.me.at.z) < NOTICE;
+      const caring = walking ? near && !sneaking : actor.talking || actor.mood !== 'calm';
       actor.lookAt(caring ? this.rig.head : null);
     }
   }
@@ -183,7 +221,7 @@ export class Stage {
   /** 有人離開位子或坐回來，桌上的東西跟著變 */
   private seatEveryone(): void {
     const { away } = this;
-    const up = this.scuffle.folk.filter(({ temper }) => !temper.seated);
+    const up = this.indoors.folk.filter(({ temper }) => !temper.seated);
     if (up.length === away.size && up.every(({ actor }) => away.has(actor.seat))) return;
     this.away = new Set(up.map(({ actor }) => actor.seat));
     this.tabletop.leave(this.away);
@@ -191,13 +229,13 @@ export class Stage {
 
   /** 家人進來坐好；等他們到齊才開始 */
   async gather(): Promise<void> {
-    await this.scuffle.gather();
+    await this.indoors.gather();
   }
 
   private animate(time: number, dt: number): void {
     this.rig.update(dt);
     this.me.update(dt);
-    this.outing.update(time);
+    this.outing.update(time, dt);
     this.scuffle.update(dt, time);
     this.seatEveryone();
     this.tabletop.update(dt);

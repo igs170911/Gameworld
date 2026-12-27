@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Agenda } from '../street/agenda';
-import type { Who } from './cast';
+import type { Kin, Who } from './cast';
+import { forward } from './fists';
 import type { Folk } from './folk';
 import type { Hands } from './hands';
 import { gripOf, ME } from './hands';
@@ -9,15 +10,17 @@ import { PROPS } from './props/catalog';
 import { crackers, slipper } from './props/extras';
 import type { Props } from './props/props';
 import { GRAVITY } from './props/tumble';
+import type { Stock } from './stock';
 
 const SLIPPERS = ['slipper1', 'slipper2', 'slipper3', 'slipper4'] as const;
 const SLIPPER_SPEED = 34;
 const TABLE = { name: 'cloth', reach: 7, force: 34, toss: 9 } as const;
-const STOOLS: Readonly<Record<Who, string>> = {
+const STOOLS: Readonly<Record<Kin, string>> = {
   uncle: 'stools3',
   grandma: 'stools1',
   cousin: 'stools2',
 };
+const isKin = (who: Who): who is Kin => who in STOOLS;
 const CRACKERS = 'crackers';
 const FUSE = { wait: 1.6, bangs: 7, gap: 0.16, reach: 9, force: 30 } as const;
 
@@ -29,8 +32,8 @@ interface World {
 }
 
 /** 屋裡能飛的東西：家具擺設、阿嬤的藍白拖、鞭炮，還有整張桌子 */
-export class Arsenal {
-  onBang: (what: 'whoosh' | 'bang') => void = () => undefined;
+export class Arsenal implements Stock {
+  onNoise: Stock['onNoise'] = () => undefined;
   private readonly props: Props;
   private readonly hands: Hands;
   private readonly agenda: Agenda;
@@ -87,9 +90,9 @@ export class Arsenal {
   }
 
   /** 桌子翻過去，上面的東西全部飛出去 */
-  flip(toward: THREE.Vector3): void {
+  flip(heading: number): void {
     this.blast(new THREE.Vector3(0, -0.5, 0), TABLE.reach, TABLE.force);
-    this.props.push(TABLE.name, toward.clone().multiplyScalar(TABLE.toss), ME);
+    this.props.push(TABLE.name, forward({ heading }, 1.3).multiplyScalar(TABLE.toss), ME);
   }
 
   /** 藍白拖飛過來；蹲下或翻滾就躲得掉 */
@@ -106,7 +109,7 @@ export class Arsenal {
     // 補上飛行途中會往下掉的高度
     speed.y += (GRAVITY * time) / 2;
     this.props.release(name, speed, actor.name);
-    this.onBang('whoosh');
+    this.onNoise('whoosh');
   }
 
   /** 點火：丟出去以後過一下才炸 */
@@ -123,7 +126,7 @@ export class Arsenal {
     this.props.shards.burst(mesh.position, { color: '#ff8a3c', count: 8, force: 20 });
     if (turn === 0) {
       this.blast(mesh.position, FUSE.reach, FUSE.force);
-      this.onBang('bang');
+      this.onNoise('bang');
     }
     if (turn < FUSE.bangs - 1) return;
     if (this.hands.held === CRACKERS) this.hands.empty();
@@ -139,8 +142,8 @@ export class Arsenal {
 
   /** 坐下前把椅子擺回來；站起來以後別人就能搬 */
   reserve(who: Who, sitting: boolean): void {
-    const stool = STOOLS[who];
-    if (sitting === this.taken.has(stool)) return;
+    const stool = isKin(who) ? STOOLS[who] : undefined;
+    if (stool === undefined || sitting === this.taken.has(stool)) return;
     if (!sitting) {
       this.taken.delete(stool);
       return;
@@ -148,6 +151,11 @@ export class Arsenal {
     if (this.hands.held === stool) this.hands.empty();
     this.props.putBack(stool);
     this.taken.add(stool);
+  }
+
+  /** 客廳裡搬不動的東西，踢了也不會怎樣 */
+  bump(): null {
+    return null;
   }
 
   occupied(name: string): boolean {

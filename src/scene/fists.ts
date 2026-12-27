@@ -6,7 +6,7 @@ import type { Spot } from './terrain';
 const REACH = 4.6;
 const WIDTH = 0.9;
 
-interface Fighter {
+export interface Fighter {
   readonly at: Spot;
   readonly heading: number;
 }
@@ -44,5 +44,5 @@ export function thingAhead(me: Fighter, things: readonly THREE.Mesh[]): THREE.Me
 }
 
 /** 你面對的方向，稍微往上 */
-export const forward = ({ heading }: Fighter, lift = 0.35): THREE.Vector3 =>
+export const forward = ({ heading }: Pick<Fighter, 'heading'>, lift = 0.35): THREE.Vector3 =>
   new THREE.Vector3(Math.sin(heading), lift, Math.cos(heading));

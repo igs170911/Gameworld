@@ -93,6 +93,11 @@ export function say(seat: number, text: string, seconds: number): void {
   bubbleTimers.set(seat, window.setTimeout(hide, seconds * 1000));
 }
 
+/** 換地方了，原本的話不用再顯示 */
+export function hideBubbles(): void {
+  for (const seat of bubbleTimers.keys()) find(`say-${seat}`).hidden = true;
+}
+
 export function renderBar<Id extends string>(
   message: string,
   actions: readonly HudAction<Id>[],

@@ -14,7 +14,11 @@ const EASE = { face: 7, mouth: 22, neck: 4 } as const;
 /** 平常嘴角帶一點笑 */
 const FRIENDLY = 0.25;
 
-export type Who = 'uncle' | 'grandma' | 'cousin';
+/** 三個家人 */
+export type Kin = 'uncle' | 'grandma' | 'cousin';
+/** 街上的路人 */
+export type Stranger = 'farmer' | 'auntie' | 'student';
+export type Who = Kin | Stranger;
 
 export interface Spot3 {
   readonly x: number;
@@ -50,7 +54,7 @@ export interface Gaze {
   will: number;
 }
 
-/** 一個家人的心情、嘴巴和在看誰。沒有畫面，可以直接測試 */
+/** 一個人的心情、嘴巴和在看誰。沒有畫面，可以直接測試 */
 export class Actor {
   readonly shapes: Record<Shape, number>;
   readonly gaze: Gaze = { yaw: 0, pitch: 0, will: 0 };

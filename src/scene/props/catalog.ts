@@ -66,6 +66,30 @@ export const PROPS: Readonly<Record<string, PropSpec>> = {
   plant2: { stuff: 'china', mass: 2.2, big: true, shards: '#a5532f' },
 };
 
+const cone = { stuff: 'soft', mass: 0.9 } as const;
+const bottle = { stuff: 'china', mass: 0.7, shards: '#4f7f4a' } as const;
+const crate = { stuff: 'wood', mass: 2, big: true } as const;
+const tyre = { stuff: 'soft', mass: 2.6, big: true } as const;
+
+/** 街上能拿、能踢的：名字後面的數字是第幾個 */
+const KERB = {
+  cone,
+  bottle,
+  crate,
+  tyre,
+  stool: { stuff: 'soft', mass: 1.2, big: true },
+  carton: { stuff: 'paper', mass: 0.8, big: true },
+} as const satisfies Readonly<Record<string, PropSpec>>;
+export type Litter = keyof typeof KERB;
+
+const isLitter = (name: string): name is Litter => name in KERB;
+
+/** 這樣東西的材料和重量；不能搬的就沒有 */
+export function specFor(name: string): PropSpec | undefined {
+  const kind = name.replace(/\d+$/u, '');
+  return PROPS[name] ?? (isLitter(kind) ? KERB[kind] : undefined);
+}
+
 /** 零件 → 帶著它一起動的那樣東西 */
 const OWNER = new Map(
   Object.entries(PROPS).flatMap(([name, { parts = [] }]) => {
@@ -76,5 +100,5 @@ const OWNER = new Map(
 /** 打到這個零件時，要動的是哪樣東西；搬不動就是 null */
 export function propOf(part: string): string | null {
   const name = OWNER.get(part) ?? part;
-  return name in PROPS ? name : null;
+  return specFor(name) ? name : null;
 }

@@ -3,8 +3,10 @@ import type { Sound } from '../ui/sound';
 import { Brawl } from './brawl';
 import type { Controller } from './controller';
 import { Deeds } from './deeds';
+import { Driving } from './driving';
 import type { Family } from './family';
 import type { Move } from './mischief';
+import { Hello } from './hello';
 import { Journey } from './journey';
 import { wireMoves } from './moves';
 import { Options } from './options';
@@ -23,6 +25,7 @@ interface Parts {
 /** 把打牌以外的事都接起來：走動、說話、偷搶、打架 */
 export function goWild({ stage, sound, family, controller }: Parts): {
   roam: Roam;
+  driving: Driving;
   update: (dt: number) => void;
 } {
   const settle = (move: Move): void => {
@@ -43,14 +46,18 @@ export function goWild({ stage, sound, family, controller }: Parts): {
   const deeds = new Deeds({ ...world, brawl });
   const talk = new Talk(sound, family);
   const wardrobe = new Wardrobe(world);
-  const options = new Options({ stage, deeds, brawl, pranks, wardrobe });
+  const driving = new Driving({ stage, sound, brawl });
+  const hello = new Hello(stage, family);
+  const options = new Options({ stage, deeds, brawl, pranks, wardrobe, driving });
   const journey = new Journey(world, brawl);
-  const roam = new Roam({ stage, sound, family, talk, brawl, options, journey });
-  wireMoves({ stage, sound, roam, deeds, brawl, pranks, wardrobe });
+  const roam = new Roam({ stage, sound, family, talk, brawl, options, journey, driving });
+  wireMoves({ stage, sound, roam, deeds, brawl, pranks, wardrobe, driving });
   const update = (dt: number): void => {
     brawl.update(dt);
     pranks.update(dt);
     wardrobe.update(dt);
+    driving.update();
+    hello.update(dt);
   };
-  return { roam, update };
+  return { roam, driving, update };
 }

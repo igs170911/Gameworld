@@ -5,6 +5,7 @@ import type { Sound } from '../ui/sound';
 import { choice, closeTalk, showTalk } from '../ui/talkMenu';
 import type { Brawl } from './brawl';
 import type { Deeds } from './deeds';
+import type { Driving } from './driving';
 import type { Pranks } from './pranks';
 import type { Roam } from './roam';
 import type { Wardrobe } from './wardrobe';
@@ -25,6 +26,7 @@ interface World {
   readonly brawl: Brawl;
   readonly pranks: Pranks;
   readonly wardrobe: Wardrobe;
+  readonly driving: Driving;
 }
 
 /** 「動作」按下去的選單 */
@@ -85,6 +87,9 @@ const ACTS: Readonly<Record<string, (world: World) => void>> = {
   hit: ({ brawl }) => {
     brawl.attack();
   },
+  honk: ({ driving }) => {
+    driving.honk();
+  },
 };
 const KEYS: Readonly<Record<string, string>> = {
   ' ': 'jump',
@@ -93,8 +98,10 @@ const KEYS: Readonly<Record<string, string>> = {
   g: 'drop',
   e: 'hit',
 };
+/** 在車上只有喇叭 */
+const AT_WHEEL: typeof KEYS = { ' ': 'honk', e: 'honk' };
 
-/** 走動時右下角的動作按鈕；電腦用空白鍵跳、C 蹲下、F 丟、G 放下、E 打 */
+/** 走動時右下角的動作按鈕；電腦用空白鍵跳、C 蹲下、F 丟、G 放下、E 打、R 用面前的東西或上下車 */
 export function wireMoves(world: World): void {
   const run = (id: string): void => {
     if (!world.brawl.busy) ACTS[id]?.(world);
@@ -105,6 +112,7 @@ export function wireMoves(world: World): void {
     });
   window.addEventListener('keydown', ({ key, repeat, target }) => {
     if (!world.roam.walking || repeat || target instanceof HTMLButtonElement) return;
-    run(KEYS[key] ?? '');
+    if (key === 'r') find('poke').click();
+    else run((world.driving.on ? AT_WHEEL : KEYS)[key] ?? '');
   });
 }

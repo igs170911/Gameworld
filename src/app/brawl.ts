@@ -9,6 +9,7 @@ import { showNote } from '../ui/note';
 import type { Noise, Sound } from '../ui/sound';
 import { renderStreet, showVerdict } from '../ui/street';
 import { someone, speak } from './chatter';
+import { passerby } from './strangers';
 import type { Family } from './family';
 import type { Topic } from './lines';
 import type { Move } from './mischief';
@@ -21,6 +22,11 @@ const TEMPERS = [
   { stars: 3, seat: GRANDMA },
   { stars: 4, seat: COUSIN },
 ] as const;
+/** 在街上打人，另外兩個路人看不下去 */
+const BYSTANDERS = [
+  { stars: 3, seat: 4 },
+  { stars: 4, seat: 6 },
+] as const;
 const LANDING: Record<Extract<Fracas, { kind: 'landed' }>['stuff'], Noise> = {
   wood: 'crash',
   metal: 'clang',
@@ -28,6 +34,14 @@ const LANDING: Record<Extract<Fracas, { kind: 'landed' }>['stuff'], Noise> = {
   china: 'thud',
   paper: 'draw',
 };
+/** 只有聲音，沒人會生氣 */
+const STREET = {
+  whoosh: 'whoosh',
+  alarm: 'alarm',
+  honk: 'horn',
+  crash: 'dent',
+  pass: 'pass',
+} as const satisfies Record<string, Noise>;
 const PRICE = { floored: 10, busted: 8 } as const;
 const TIMES = { verdict: 3.4, corner: 1 } as const;
 const NEAR = 6;
@@ -49,7 +63,7 @@ export class Brawl {
   private cornered = 0;
 
   constructor(private readonly world: World) {
-    world.stage.scuffle.onFracas = (what) => {
+    world.stage.onFracas = (what) => {
       this.hear(what);
     };
   }
@@ -86,14 +100,14 @@ export class Brawl {
     }
     this.punish('被抓到了', 'busted');
     this.world.stage.me.pose('cower');
-    this.world.family.tell([speak(someone(Math.random), 'bust', Math.random)]);
+    this.world.family.tell([speak(this.witness(), 'bust', Math.random)]);
   }
 
   /** 做了壞事：加星星，夠多就有人站起來追 */
   commit(crime: Crime): void {
     this.wanted.commit(crime);
     if (this.world.stage.scuffle.over) return;
-    for (const { stars, seat } of TEMPERS) {
+    for (const { stars, seat } of this.outside ? BYSTANDERS : TEMPERS) {
       const folk = this.world.stage.scuffle.person(seat);
       if (this.wanted.stars >= stars && folk?.ready) folk.temper.provoke();
     }
@@ -124,14 +138,12 @@ export class Brawl {
 
   /** 演一下結果，過幾秒重新開始 */
   private punish(title: string, why: 'floored' | 'busted'): void {
-    const { stage, settle } = this.world;
-    const seeds = PRICE[why];
+    const { stage } = this.world;
     this.busy = true;
     this.cornered = 0;
     stage.scuffle.over = true;
     stage.scuffle.drop();
-    settle({ from: ME, to: someone(Math.random), seeds });
-    showVerdict(title, `${why === 'busted' ? '抱頭蹲好，' : ''}賠 ${seeds} 顆瓜子`);
+    showVerdict(title, `${why === 'busted' ? '抱頭蹲好，' : ''}${this.pay(PRICE[why])}`);
     this.agenda.after(TIMES.verdict, () => {
       showVerdict(null);
       if (why === 'floored') stage.me.recover();
@@ -141,22 +153,38 @@ export class Brawl {
     });
   }
 
+  /** 在家賠瓜子；路人不收瓜子，道歉就好 */
+  private pay(seeds: number): string {
+    if (this.outside) return '跟大家說對不起';
+    this.world.settle({ from: ME, to: someone(Math.random), seeds });
+    return `賠 ${seeds} 顆瓜子`;
+  }
+
+  private get outside(): boolean {
+    return this.world.stage.outing.out;
+  }
+
+  /** 旁邊隨便一個人 */
+  private witness(): Seat {
+    return this.outside ? passerby(Math.random) : someone(Math.random);
+  }
+
   private hear(what: Fracas): void {
     const { sound } = this.world;
     if (what.kind === 'landed') sound.make(LANDING[what.stuff]);
     else if (what.kind === 'struck') this.struck(what.seat, what.by);
     else if (what.kind === 'temper') this.outburst(what.seat, what.what);
     else if (what.kind === 'hurt') this.hurt();
-    else if (what.kind === 'whoosh') sound.make('whoosh');
     else if (what.kind === 'bang') this.uproar('bang', 'crackers');
-    else this.uproar('smash', 'smash');
+    else if (what.kind === 'broke') this.uproar('smash', 'smash');
+    else sound.make(STREET[what.kind]);
   }
 
   /** 打破東西、放鞭炮：全家都聽到了 */
   private uproar(topic: 'bang' | 'smash', noise: Noise): void {
     const { sound, family } = this.world;
     sound.make(noise);
-    family.chat([speak(someone(Math.random), topic, Math.random)]);
+    family.chat([speak(this.witness(), topic, Math.random)]);
     this.commit(topic);
   }
 
@@ -186,6 +214,7 @@ export class Brawl {
     stage.me.flinch();
     if (!this.vitals.hurt()) return;
     sound.make('fall');
+    stage.outing.ride(null);
     this.punish('你被打趴了', 'floored');
     stage.me.collapse();
   }

@@ -19,6 +19,10 @@ varying vec3 vTint;
 varying vec3 vWorld;
 uniform float repeat;
 uniform float time;
+#ifdef SHADED
+#include <common>
+#include <shadowmap_pars_vertex>
+#endif
 void main() {
   vPicture = uv * repeat;
   // 存的是開根號的亮度，2.2 是最亮
@@ -32,6 +36,10 @@ void main() {
   vLight = uv1;
 #endif
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+#ifdef SHADED
+  vec4 worldPosition = vec4(vWorld, 1.0);
+  #include <shadowmap_vertex>
+#endif
 }`;
 
 /** 同一張圖重複鋪會看得出格子：混一層放大的自己，遠看就有深有淺 */
@@ -55,8 +63,20 @@ const GLASS = `
   float slant = 0.1 + 0.9 * pow(1.0 - abs(dot(across, toEye)), 4.0);
   color.rgb += textureLod(sky, up, 3.0).rgb * slant * pane * 0.75;`;
 
+/** 太亮的地方慢慢收，不要一片死白；遠的地方淡到天空裡 */
+export const FINISH = `
+  color.rgb = mix(color.rgb, 1.0 - exp(-color.rgb * 1.25), smoothstep(0.45, 1.1, color.rgb));
+  float away = distance(cameraPosition, vWorld);
+  color.rgb = mix(haze, color.rgb, exp(-pow(away / 4200.0, 1.5)));`;
+
 const fragmentShader = `
 #include <common>
+#ifdef SHADED
+#include <packing>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
+#endif
 varying vec2 vPicture;
 varying vec3 vTint;
 varying vec3 vWorld;
@@ -81,21 +101,27 @@ void main() {
   color.rgb *= vTint;
 #ifndef LEAF
   vec3 lit = texture2D(light, vLight).rgb;
-  color.rgb *= lit * lit * 2.2;
+  lit *= lit * 2.2;
+#ifdef SHADED
+  // 人和車的影子是現算的：蓋住太陽，剩下天空的光；本來就在陰影裡的不會更暗
+  lit = mix(min(lit, SKYLIGHT), lit, getShadowMask());
+#endif
+  color.rgb *= lit;
 #endif
 #ifdef GLASS
   ${GLASS}
 #endif
-  // 太亮的地方慢慢收，不要一片死白
-  color.rgb = mix(color.rgb, 1.0 - exp(-color.rgb * 1.25), smoothstep(0.45, 1.1, color.rgb));
-  float away = distance(cameraPosition, vWorld);
-  color.rgb = mix(haze, color.rgb, exp(-pow(away / 4200.0, 1.5)));
+  ${FINISH}
   gl_FragColor = color;
   #include <colorspace_fragment>
 }`;
 
 /** 有鏤空的、兩面都看得到的、貼在別的東西上面的 */
 const CUT = new Set(['leaf', 'sign']);
+/** 地面：人和車的影子會落在上面 */
+const GROUND = new Set(['asphalt', 'concrete', 'pavers', 'grass', 'weeds', 'mark']);
+/** 影子裡只剩天空的光 */
+const SKYLIGHT = 'vec3(0.42, 0.48, 0.58)';
 const GLASSY = new Set(['fit', 'gate']);
 const SINGLE = new Set([...CUT, 'fit', 'gate', 'plain', 'mark']);
 /** 門窗都在同一張圖上 */
@@ -103,31 +129,48 @@ const SHARED: ReadonlyMap<string, string> = new Map([['gate', 'fit']]);
 
 export const pictureOf = (name: string): string => SHARED.get(name) ?? name;
 
+/** 這種材料在著色器裡要打開哪些功能 */
+function traits(name: string, pictured: boolean): Readonly<Record<string, string>> {
+  const wanted: readonly (readonly [string, boolean, string?])[] = [
+    ['PICTURE', pictured],
+    ['VARIED', pictured && !SINGLE.has(name)],
+    ['LEAF', name === 'leaf'],
+    ['CUTOUT', CUT.has(name)],
+    ['GLASS', GLASSY.has(name)],
+    ['SHADED', GROUND.has(name)],
+    ['SKYLIGHT', GROUND.has(name), SKYLIGHT],
+  ];
+  return Object.fromEntries(
+    wanted.filter(([, on]) => on).map(([key, , value = '']) => [key, value]),
+  );
+}
+
 /** 光影事先算好的表面。沒有圖的就只有顏色 */
 export function surface(
   { name, repeat }: { readonly name: string; readonly repeat: number },
   picture: THREE.Texture | null,
   weather: Weather,
 ): THREE.ShaderMaterial {
-  const defines: Record<string, string> = {};
-  if (picture) defines['PICTURE'] = '';
-  if (picture && !SINGLE.has(name)) defines['VARIED'] = '';
-  if (name === 'leaf') defines['LEAF'] = '';
-  if (CUT.has(name)) defines['CUTOUT'] = '';
-  if (GLASSY.has(name)) defines['GLASS'] = '';
+  const shaded = GROUND.has(name);
   const raised = name === 'mark' || name === 'sign';
   return new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader,
-    defines,
+    defines: traits(name, picture !== null),
     side: name === 'leaf' || name === 'plain' ? THREE.DoubleSide : THREE.FrontSide,
     toneMapped: false,
+    lights: shaded,
     // 葉子邊緣交給抗鋸齒去融合，不必排順序
     alphaToCoverage: CUT.has(name),
     // 路面的標線貼著地，往前拉一點才不會閃
     polygonOffset: raised,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -4,
-    uniforms: { ...weather, picture: { value: picture }, repeat: { value: repeat } },
+    uniforms: {
+      ...(shaded ? THREE.UniformsUtils.clone(THREE.UniformsLib.lights) : {}),
+      ...weather,
+      picture: { value: picture },
+      repeat: { value: repeat },
+    },
   });
 }

@@ -52,7 +52,10 @@ const billow: Motion = (t, mesh) => {
 };
 const still: Motion = () => undefined;
 
-export type Movable = Exclude<PlainThing, 'orange' | 'window' | 'seat'>;
+export type Movable = Exclude<
+  PlainThing,
+  'orange' | 'window' | 'seat' | 'scooter' | 'bicycle' | 'car'
+>;
 export const MOTIONS: Record<Movable, { readonly seconds: number; readonly motion: Motion }> = {
   pot: { seconds: 1.8, motion: pour },
   seeds: { seconds: 0.5, motion: shake },

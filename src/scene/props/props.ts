@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Spot3 } from '../cast';
 import type { PropSpec, Stuff } from './catalog';
-import { PROPS } from './catalog';
+import { specFor } from './catalog';
 import { Shards } from './shards';
 import type { Tumbler } from './tumble';
 import { sizeOf, tumble } from './tumble';
@@ -60,7 +60,7 @@ export class Props {
   }
 
   specOf(name: string): PropSpec {
-    return PROPS[name] ?? LOOSE;
+    return specFor(name) ?? LOOSE;
   }
 
   /** 還在、還沒破的東西 */

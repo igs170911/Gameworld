@@ -1,8 +1,8 @@
 import type { Mood, Who } from '../cast';
 import type { Fidget } from './performer';
 
-/** 每個人坐著無聊時會做的事 */
-const IDLE: Record<Who, readonly Fidget[]> = {
+/** 每個家人坐著無聊時會做的事 */
+const IDLE: Partial<Record<Who, readonly Fidget[]>> = {
   uncle: ['tableScratch', 'tableLook', 'tableYawn', 'tableThink'],
   grandma: ['tableLook', 'tableFace', 'tableEase', 'tableThink'],
   cousin: ['tableHair', 'tableLook', 'tableFace', 'tableEase'],
@@ -52,7 +52,7 @@ export class Habits {
     if (moved && this.cool === 0 && REACTIONS[mood].length > 0) return this.start(REACTIONS[mood]);
     if (busy) return null;
     if (spoke) return this.start(['tableTalk']);
-    return this.wait > 0 ? null : this.start(IDLE[this.who]);
+    return this.wait > 0 ? null : this.start(IDLE[this.who] ?? []);
   }
 
   /** 挑一個，不要連續兩次一樣 */

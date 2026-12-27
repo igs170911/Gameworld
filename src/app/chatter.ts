@@ -3,7 +3,7 @@ import { playerAt } from '../rules/options';
 import type { Game, Random, Seat } from '../rules/types';
 import { pickFresh } from './fresh';
 import type { Topic } from './lines';
-import { BANTER, LINES, TOPIC_OF } from './lines';
+import { BANTER, linesFor, TOPIC_OF } from './lines';
 import type { Happening } from './narration';
 
 export interface Remark {
@@ -70,7 +70,7 @@ function pick<T>(list: readonly T[], random: Random): T | undefined {
 
 /** 某個人針對某件事說一句話 */
 export function speak(seat: Seat, topic: Topic, random: Random): Remark {
-  const text = pickFresh(LINES[seat - 1]?.[topic] ?? [], random);
+  const text = pickFresh(linesFor(seat, topic), random);
   return { seat, text, mood: MOODS[topic] };
 }
 

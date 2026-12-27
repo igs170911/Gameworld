@@ -1,15 +1,27 @@
 import * as THREE from 'three';
+import { Agenda } from '../../street/agenda';
+import { Hands } from '../hands';
 import type { Outdoors } from '../outing';
+import type { Presence } from '../presence';
+import { Props } from '../props/props';
+import { Scuffle } from '../scuffle';
 import { GATE } from '../sight';
-import type { Spot } from '../terrain';
-import { FLOOR, OUTLOOK, SOLIDS, STREET_GROUND } from './ground';
+import { Clutter } from './clutter';
 import { daylight } from './daylight';
+import { Garage } from './garage';
+import { FLOOR, OUTLOOK, SOLIDS, STREET_GROUND } from './ground';
+import { meet, strollers } from './passersby';
 import { loadPictures } from './pictures';
+import { Roadside } from './roadside';
 import { openSky } from './sky';
 import { layStreet } from './street';
+import type { Stroller } from './stroller';
+import { Traffic } from './traffic';
 
 /** 遠的地方淡到這個顏色 */
 const HAZE = '#d9d6cf';
+/** 離車身多近算在旁邊 */
+const BESIDE = 4;
 
 /** 看不見的方塊，只用來知道眼睛看到的是牆還是路 */
 function stands(): THREE.Object3D[] {
@@ -31,27 +43,69 @@ function stands(): THREE.Object3D[] {
   return [...walls, floor];
 }
 
-/** 家門外的馬路：從家門口往前走兩百多公尺 */
-export async function openTown(): Promise<Outdoors> {
+interface Seen {
+  readonly street: THREE.Group;
+  readonly folk: readonly Stroller[];
+  readonly garage: Garage;
+  readonly roadside: Roadside;
+}
+
+/** 眼睛先看到什麼：牆、路、門口、人、車、雜物 */
+function eyes({ street, folk, garage, roadside }: Seen): Outdoors['hit'] {
+  const gate = street.children.find(({ name }) => name === GATE);
+  const fixed = [...stands(), ...(gate ? [gate] : [])];
+  return (ray) => {
+    const moving = [...folk, ...garage.vehicles].map(({ target }) => target);
+    return ray.intersectObjects([...fixed, ...moving, ...roadside.loose()], false)[0] ?? null;
+  };
+}
+
+/** 街景、天空和太陽：不會動的都在這裡 */
+async function setting() {
   const pictures = await loadPictures();
   const street = await layStreet(pictures, HAZE);
-  const sky = openSky(pictures.sky, HAZE);
-  const sun = daylight(pictures.light);
+  const { group: lamps, ...light } = daylight(pictures.light);
+  return { street, lamps, ...light, sky: openSky(pictures.sky, HAZE) };
+}
+
+/** 家門外的馬路：從家門口往前走兩百多公尺。人和車都在這裡放上去 */
+export async function openTown(me: Presence): Promise<Outdoors> {
+  const { street, sky, lamps, sun, shadeAt, follow } = await setting();
   const group = new THREE.Group();
-  group.add(street.group, sky.dome, sun.group);
-  const gate = street.group.children.find(({ name }) => name === GATE);
-  const targets = [...stands(), ...(gate ? [gate] : [])];
+  const place = { group, weather: street.weather, shadeAt };
+  const garage = new Garage(place);
+  await garage.open();
+  const [props, agenda] = [new Props(), new Agenda()];
+  const hands = new Hands(props, me);
+  const roadside = new Roadside({
+    me,
+    garage,
+    clutter: new Clutter({ ...place, props, hands }),
+    traffic: new Traffic(garage, Math.random),
+  });
+  const folk = strollers(Math.random);
+  const scuffle = new Scuffle({
+    ...{ me, folk, props, hands, agenda, stock: roadside },
+    recruit: ({ actor }) => meet(actor.name, sky.reflection),
+  });
+  await scuffle.gather();
+  group.add(street.group, sky.dome, lamps, scuffle.group, ...folk.map(({ target }) => target));
+  const blocks = [...SOLIDS, ...garage.vehicles.map(({ block }) => block)];
+  const hit = eyes({ street: street.group, folk, garage, roadside });
   return {
-    group,
-    ground: STREET_GROUND,
+    ...{ group, sun, scuffle, hit },
+    ground: { ...STREET_GROUND, blocks },
     doorstep: OUTLOOK,
     haze: new THREE.Fog(HAZE, 600, 6000),
     surroundings: sky.reflection,
-    hit: (ray) => ray.intersectObjects(targets, false)[0] ?? null,
-    update: (time: number, at: Spot) => {
+    beside: (at) => garage.nearest(at, BESIDE)?.name ?? null,
+    touch: (part) => roadside.touch(part),
+    ride: (part) => roadside.lend(part),
+    update: (time, dt) => {
       street.breathe(time);
-      sky.dome.position.set(at.x, FLOOR, at.z);
-      sun.follow(at);
+      sky.dome.position.set(me.at.x, FLOOR, me.at.z);
+      follow(me.at);
+      roadside.update(dt, scuffle);
     },
   };
 }

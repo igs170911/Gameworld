@@ -27,7 +27,10 @@ export type PlainThing =
   | 'books'
   | 'pillow'
   | 'curtain'
-  | 'seat';
+  | 'seat'
+  | 'scooter'
+  | 'bicycle'
+  | 'car';
 
 /** 模型零件的名字 → 是哪樣東西 */
 const NAMES: Record<string, Touch['thing']> = {
@@ -85,4 +88,13 @@ const NAMES: Record<string, Touch['thing']> = {
   curtain: 'curtain',
   seat: 'seat',
 };
-export const thingOf = (part: string): Touch['thing'] | null => NAMES[part] ?? null;
+/** 街上的車，名字後面還有第幾台 */
+const VEHICLES: Record<string, Touch['thing']> = {
+  scooter: 'scooter',
+  bicycle: 'bicycle',
+  sedan: 'car',
+  pickup: 'car',
+};
+
+export const thingOf = (part: string): Touch['thing'] | null =>
+  NAMES[part] ?? VEHICLES[part.replace(/\d+$/u, '')] ?? null;
