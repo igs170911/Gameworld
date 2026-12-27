@@ -203,7 +203,7 @@ export class Stage {
     this.quality.measure(this.clock.getDelta());
     this.animate(this.clock.getElapsed(), dt);
     this.renderer.clear();
-    this.renderer.render(this.scene, this.rig.camera);
+    this.outing.draw(this.renderer, this.rig.camera, this.quality.rich);
     if (!this.showHand) return dt;
     this.renderer.clearDepth();
     const { scene, camera } = this.tabletop.overlay;

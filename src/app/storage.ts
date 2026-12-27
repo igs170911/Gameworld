@@ -11,6 +11,8 @@ export interface Settings {
   /** 家人說話的聲音；泡泡一直都有 */
   readonly voice: 'on' | 'off';
   readonly music: 'on' | 'off';
+  /** 外面的天氣：雨後的傍晚，或晴天 */
+  readonly weather: 'rain' | 'fine';
 }
 export interface Saved {
   readonly version: string;
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: 'on',
   voice: 'on',
   music: 'on',
+  weather: 'rain',
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

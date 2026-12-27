@@ -8,6 +8,7 @@ import { Scuffle } from '../scuffle';
 import { GATE } from '../sight';
 import { Clutter } from './clutter';
 import { daylight } from './daylight';
+import { Evening, HAZE } from './evening';
 import { Garage } from './garage';
 import { FLOOR, OUTLOOK, SOLIDS, STREET_GROUND } from './ground';
 import { meet, strollers } from './passersby';
@@ -18,8 +19,6 @@ import { layStreet } from './street';
 import type { Stroller } from './stroller';
 import { Traffic } from './traffic';
 
-/** 遠的地方淡到這個顏色 */
-const HAZE = '#d9d6cf';
 /** 離車身多近算在旁邊 */
 const BESIDE = 4;
 
@@ -60,44 +59,57 @@ function eyes({ street, folk, garage, roadside }: Seen): Outdoors['hit'] {
   };
 }
 
-/** 街景、天空和太陽：不會動的都在這裡 */
+/** 街景、天空、太陽和天氣：不會自己走動的都在這裡 */
 async function setting() {
   const pictures = await loadPictures();
-  const street = await layStreet(pictures, HAZE);
-  const { group: lamps, ...light } = daylight(pictures.light);
-  return { street, lamps, ...light, sky: openSky(pictures.sky, HAZE) };
+  const street = await layStreet(pictures, HAZE.fine);
+  const { group: lamps, ...light } = daylight(street.weather);
+  const sky = openSky(pictures.sky, street.weather);
+  const evening = new Evening(street.weather);
+  const group = new THREE.Group().add(street.group, sky.dome, lamps, evening.group);
+  return { street, ...light, sky, evening, group };
 }
 
-/** 家門外的馬路：從家門口往前走兩百多公尺。人和車都在這裡放上去 */
-export async function openTown(me: Presence): Promise<Outdoors> {
-  const { street, sky, lamps, sun, shadeAt, follow } = await setting();
-  const group = new THREE.Group();
+type Setting = Awaited<ReturnType<typeof setting>>;
+
+/** 街上的人、車和雜物 */
+async function crowd(me: Presence, { group, street, shadeAt, sky }: Setting) {
   const place = { group, weather: street.weather, shadeAt };
   const garage = new Garage(place);
   await garage.open();
   const [props, agenda] = [new Props(), new Agenda()];
   const hands = new Hands(props, me);
-  const roadside = new Roadside({
-    me,
-    garage,
-    clutter: new Clutter({ ...place, props, hands }),
-    traffic: new Traffic(garage, Math.random),
-  });
+  const clutter = new Clutter({ ...place, props, hands });
+  const roadside = new Roadside({ me, garage, clutter, traffic: new Traffic(garage, Math.random) });
   const folk = strollers(Math.random);
   const scuffle = new Scuffle({
     ...{ me, folk, props, hands, agenda, stock: roadside },
     recruit: ({ actor }) => meet(actor.name, sky.reflection),
   });
   await scuffle.gather();
-  group.add(street.group, sky.dome, lamps, scuffle.group, ...folk.map(({ target }) => target));
-  const blocks = [...SOLIDS, ...garage.vehicles.map(({ block }) => block)];
-  const hit = eyes({ street: street.group, folk, garage, roadside });
+  group.add(scuffle.group, ...folk.map(({ target }) => target));
+  return { garage, roadside, folk, scuffle };
+}
+
+/** 家門外的馬路：從家門口往前走兩百多公尺。人和車都在這裡放上去 */
+export async function openTown(me: Presence): Promise<Outdoors> {
+  const place = await setting();
+  const { street, sky, evening, group, sun, follow } = place;
+  const { garage, roadside, folk, scuffle } = await crowd(me, place);
   return {
-    ...{ group, sun, scuffle, hit },
-    ground: { ...STREET_GROUND, blocks },
+    ...{ group, sun, scuffle },
+    hit: eyes({ street: street.group, folk, garage, roadside }),
+    ground: {
+      ...STREET_GROUND,
+      blocks: [...SOLIDS, ...garage.vehicles.map(({ block }) => block)],
+    },
     doorstep: OUTLOOK,
-    haze: new THREE.Fog(HAZE, 600, 6000),
+    haze: evening.fog,
     surroundings: sky.reflection,
+    rain: (rainy) => {
+      evening.set(rainy);
+    },
+    draw: (...frame) => evening.draw(...frame),
     beside: (at) => garage.nearest(at, BESIDE)?.name ?? null,
     touch: (part) => roadside.touch(part),
     ride: (part) => roadside.lend(part),
@@ -106,6 +118,7 @@ export async function openTown(me: Presence): Promise<Outdoors> {
       sky.dome.position.set(me.at.x, FLOOR, me.at.z);
       follow(me.at);
       roadside.update(dt, scuffle);
+      evening.update(garage.vehicles);
     },
   };
 }

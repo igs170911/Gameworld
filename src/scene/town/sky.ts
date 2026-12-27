@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Weather } from './surface';
 
 /** 天空多遠；要比最遠的樹遠，又不能超出看得到的距離 */
 const FAR = 7000;
@@ -24,7 +25,7 @@ function reflectionOf(sky: THREE.Texture, ground: string): THREE.Texture {
 /** 頭上的天空，跟著人走，永遠走不到邊 */
 export function openSky(
   picture: THREE.Texture,
-  haze: string,
+  { haze, dusk }: Pick<Weather, 'haze' | 'dusk'>,
 ): { dome: THREE.Mesh; reflection: THREE.Texture } {
   picture.wrapS = THREE.MirroredRepeatWrapping;
   const dome = new THREE.SphereGeometry(FAR, 48, 20, 0, Math.PI * 2, 0, Math.PI * (0.5 + BELOW));
@@ -32,7 +33,7 @@ export function openSky(
     side: THREE.BackSide,
     depthWrite: false,
     toneMapped: false,
-    uniforms: { sky: { value: picture }, haze: { value: new THREE.Color(haze) } },
+    uniforms: { sky: { value: picture }, haze, dusk },
     vertexShader: `
 varying vec2 vPicture;
 varying float vHigh;
@@ -47,8 +48,12 @@ varying vec2 vPicture;
 varying float vHigh;
 uniform sampler2D sky;
 uniform vec3 haze;
+uniform float dusk;
 void main() {
   vec3 color = texture2D(sky, vPicture).rgb;
+  // 傍晚的雨雲：亮的地方是雲縫
+  float cloud = smoothstep(0.25, 0.95, dot(color, vec3(0.333)));
+  color = mix(color, mix(vec3(0.055, 0.075, 0.125), vec3(0.17, 0.2, 0.28), cloud), dusk);
   gl_FragColor = vec4(mix(haze, color, smoothstep(-0.02, 0.16, vHigh)), 1.0);
   #include <colorspace_fragment>
 }`,

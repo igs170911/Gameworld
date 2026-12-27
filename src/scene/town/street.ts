@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Box } from '../packed';
 import { open, positions, undiff, weave } from '../packed';
 import streetModel from './assets/street.bin?inline';
+import { LAMPS } from './lamps';
 import type { Pictures } from './pictures';
 import type { Weather } from './surface';
 import { pictureOf, surface } from './surface';
@@ -27,9 +28,9 @@ function tints(body: ArrayBuffer, piece: Piece, width: number): Uint8Array {
   return weave(planes, new Uint8Array(count * 4), count, 4);
 }
 
-/** 每四個點是一片，切成兩個三角形 */
+/** 每四個點是一片，切成兩個三角形；最後一點都是同一個，整片窗戶才會一起亮 */
 function quads(count: number): Uint32Array {
-  const order = [0, 1, 2, 0, 2, 3] as const;
+  const order = [1, 2, 0, 2, 3, 0] as const;
   const length = (count / 4) * 6;
   return Uint32Array.from({ length }, (_, i) => Math.floor(i / 6) * 4 + (order[i % 6] ?? 0));
 }
@@ -68,6 +69,13 @@ export async function layStreet(pictures: Pictures, haze: string): Promise<Stree
     haze: { value: new THREE.Color(haze) },
     light: { value: pictures.light },
     sky: { value: pictures.sky },
+    dusk: { value: 0 },
+    lamps: { value: LAMPS },
+    beamAt: { value: new THREE.Vector3() },
+    beamTo: { value: new THREE.Vector3() },
+    mirror: { value: null },
+    mirrorMatrix: { value: new THREE.Matrix4() },
+    mirrored: { value: 0 },
   };
   const group = new THREE.Group();
   // 檔案跟程式一起打包，格式一定對得上

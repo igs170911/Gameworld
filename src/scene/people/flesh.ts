@@ -16,11 +16,33 @@ const SCATTER = `
 /** 吊燈在頭頂，眼窩會太暗：桌面和牆反射回來的光補一點 */
 const BOUNCE = `
 	float seen = saturate(dot(soft, geometryViewDir)) * 0.75 + 0.25;
-	irradiance += vec3(1.0, 0.92, 0.82) * BOUNCE_LIGHT * seen;`;
+	irradiance += vec3(1.0, 0.92, 0.82) * BOUNCE_LIGHT * seen * smoothstep(0.0, 0.9, dot(irradiance, vec3(0.333)));`;
 
 const LIGHTS = THREE.ShaderChunk.lights_physical_pars_fragment
   .replace(/(vec3 irradiance = dotNL \* directLight\.color;)/, `$1${SCATTER}`)
   .replace('directDiffuse += irradiance *', 'directDiffuse += scattered *');
+
+/** 周圍的光剩多少：下雨的傍晚天色很暗 */
+const around = { value: 1 };
+
+export function dim(share: number): void {
+  around.value = share;
+}
+
+/** 讓材質跟著天色變暗 */
+export function dimmable(material: THREE.MeshStandardMaterial): void {
+  const before = material.onBeforeCompile.bind(material);
+  material.onBeforeCompile = (shader, renderer): void => {
+    before(shader, renderer);
+    shader.uniforms['around'] = around;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float around;')
+      .replace(
+        '#include <lights_fragment_maps>',
+        '#include <lights_fragment_maps>\nirradiance *= around;\nradiance *= around;',
+      );
+  };
+}
 
 /** 讓標準材質看起來像皮膚；bounce 是補光多強 */
 export function soften(material: THREE.MeshStandardMaterial, bounce: number): void {

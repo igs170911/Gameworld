@@ -32,6 +32,11 @@ export class Quality {
     this.apply();
   };
 
+  /** 跑得動倒影這種比較花力氣的 */
+  get rich(): boolean {
+    return this.level < 2;
+  }
+
   measure(seconds: number): void {
     this.frames++;
     this.renderer.shadowMap.needsUpdate = this.frames % SHADOW_EVERY === 0;

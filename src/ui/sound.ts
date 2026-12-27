@@ -75,6 +75,8 @@ const isPlain = (noise: Noise): noise is keyof typeof PLAIN => noise in PLAIN;
 
 /** 音效：拍牌、倒茶這些用錄好的，提示音用合成的 */
 export class Sound {
+  /** 外面在下雨，聽到的就是雨聲，不是鳥叫 */
+  rainy = false;
   private on = true;
   private breeze: Breeze | null = null;
   private engine: Engine | null = null;
@@ -101,7 +103,7 @@ export class Sound {
   hearOutside(open: boolean): void {
     this.breeze?.stop();
     const { context } = this.speaker;
-    this.breeze = open && this.on && context ? new Breeze(context) : null;
+    this.breeze = open && this.on && context ? new Breeze(context, this.rainy) : null;
   }
 
   /** 發動引擎；null 是熄火 */

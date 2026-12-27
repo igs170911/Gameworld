@@ -4,7 +4,7 @@ import { bakedMaterial } from './baked';
 import type { Atlas, Part } from './bundle';
 import { unpack } from './bundle';
 import { Actor } from './cast';
-import { hangOutlook } from './outlook';
+import { dimOutlook, hangOutlook } from './outlook';
 import type { MapName, PictureName, Place } from './places';
 import { fetchMap } from './places';
 import { split } from './props/pieces';
@@ -113,6 +113,11 @@ export class Home {
   hit(ray: THREE.Raycaster): THREE.Intersection | null {
     const seen = ray.intersectObject(this.group, true);
     return seen.find(({ object }) => isShown(object)) ?? null;
+  }
+
+  /** 外面下雨了，門外和窗外的景色跟著暗 */
+  rain(rainy: boolean): void {
+    for (const name of ['alley', 'outside']) dimOutlook(this.thing(name), rainy);
   }
 
   /** 客廳的光，讓後來進來的人也照得到 */

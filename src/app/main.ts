@@ -64,13 +64,18 @@ interface Heard {
   readonly sound: Sound;
   readonly voice: Voice;
   readonly music: Music;
+  readonly stage: Stage;
+  readonly home: Home;
 }
 
-function listen({ sound, voice, music }: Heard, settings: Settings): void {
+function listen({ sound, voice, music, stage, home }: Heard, settings: Settings): void {
   sound.enabled = settings.sound === 'on';
   voice.enabled = settings.voice === 'on';
   music.enabled = settings.music === 'on';
   if (!voice.enabled) voice.hush();
+  const rainy = (sound.rainy = settings.weather === 'rain');
+  stage.outing.rain(rainy);
+  home.rain(rainy);
 }
 
 function wireSettingsTo(table: Table, heard: Heard): void {
@@ -133,7 +138,7 @@ async function boot(): Promise<void> {
   const controller = new Controller({ table, cards, stage, sound, family });
   const { roam, driving, update } = goWild({ stage, sound, family, controller });
   wireSheets();
-  wireSettingsTo(table, { sound, voice, music });
+  wireSettingsTo(table, { sound, voice, music, stage, home });
   wireTop(controller, roam);
   wireCanvas(canvas, stage, roam);
   wireStick((ahead, aside) => {

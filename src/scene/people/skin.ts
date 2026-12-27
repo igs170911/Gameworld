@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import iris from './assets/eye.webp';
 import type { Fabric } from './fabric';
 import { tailor } from './fabric';
-import { soften } from './flesh';
+import { dimmable, soften } from './flesh';
 
 /** 模型的部分：頭、有鏤空的（頭髮和睫毛）、眼珠；衣服和手另外穿上去 */
 const PARTS = ['head', 'opacity', 'eye'] as const;
@@ -46,6 +46,7 @@ function material(
 ): THREE.MeshStandardMaterial {
   const made = new THREE.MeshStandardMaterial({ ...LOOKS[part], ...look });
   if (BOUNCE[part] > 0) soften(made, BOUNCE[part]);
+  dimmable(made);
   return made;
 }
 
@@ -60,6 +61,7 @@ export async function clothSkin(
   const made = new THREE.MeshStandardMaterial({ ...look, map, normalMap });
   soften(made, BOUNCE.head);
   tailor(made, fabric);
+  dimmable(made);
   return made;
 }
 

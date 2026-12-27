@@ -1,5 +1,7 @@
 /** 風聲多大、多悶 */
 const WIND = { volume: 0.05, tone: 420, sway: 0.11 } as const;
+/** 雨打在地上比較尖，打在鐵皮上比較悶 */
+const RAIN = { patter: { frequency: 5200, Q: 0.4 }, roof: 900 } as const;
 /** 鳥多久叫一次（毫秒），一次叫幾聲 */
 const BIRDS = { shortest: 2500, longest: 9000, most: 4 } as const;
 
@@ -18,7 +20,10 @@ export class Breeze {
   private readonly wind: AudioBufferSourceNode;
   private timer = 0;
 
-  constructor(private readonly context: AudioContext) {
+  constructor(
+    private readonly context: AudioContext,
+    rainy: boolean,
+  ) {
     this.out = context.createGain();
     this.out.connect(context.destination);
     this.wind = new AudioBufferSourceNode(context, { buffer: rustle(context), loop: true });
@@ -29,7 +34,22 @@ export class Breeze {
     this.wind.connect(tone).connect(gust).connect(this.out);
     this.wind.start();
     sway.start();
-    this.wait();
+    if (rainy) this.pour(this.wind);
+    else this.wait();
+  }
+
+  /** 雨聲：同一段雜音，留下高的部分 */
+  private pour(noise: AudioNode): void {
+    const patter = new BiquadFilterNode(this.context, { type: 'bandpass', ...RAIN.patter });
+    const roof = new BiquadFilterNode(this.context, { type: 'lowpass', frequency: RAIN.roof });
+    noise
+      .connect(patter)
+      .connect(new GainNode(this.context, { gain: 0.05 }))
+      .connect(this.out);
+    noise
+      .connect(roof)
+      .connect(new GainNode(this.context, { gain: 0.05 }))
+      .connect(this.out);
   }
 
   stop(): void {

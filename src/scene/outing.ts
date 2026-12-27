@@ -7,6 +7,7 @@ import type { Seating } from './rider';
 import type { Fracas, Scuffle } from './scuffle';
 import type { Spot, Terrain } from './terrain';
 import type { Touch } from './things';
+import { dim } from './people/flesh';
 import { arrive, here } from './terrain';
 
 /** 站在哪、面向哪裡 */
@@ -34,7 +35,14 @@ export interface Outdoors {
   /** 騎這台車；null 是下車 */
   ride(part: string | null): Seating | null;
   update(time: number, dt: number): void;
+  /** 換天氣：晴天，或下雨的傍晚 */
+  rain(rainy: boolean): void;
+  /** 有自己的畫法就畫，回 true */
+  draw(...frame: Frame): boolean;
 }
+
+/** 最後一個是這台裝置跑不跑得動倒影 */
+type Frame = readonly [THREE.WebGLRenderer, THREE.Scene, THREE.PerspectiveCamera, boolean];
 
 interface Parts {
   readonly scene: THREE.Scene;
@@ -57,6 +65,7 @@ const SIGHT = { home: 70, town: 9000 } as const;
 export class Outing {
   private town: Outdoors | null = null;
   private home: Terrain | null = null;
+  private rainy = false;
 
   constructor(private readonly parts: Parts) {}
 
@@ -76,6 +85,21 @@ export class Outing {
     this.town = await openTown(this.parts.me);
     this.town.scuffle.onFracas = this.parts.onFracas;
     this.parts.onSun(this.town.sun);
+    this.town.rain(this.rainy);
+  }
+
+  /** 外面的天氣 */
+  rain(rainy: boolean): void {
+    this.rainy = rainy;
+    this.town?.rain(rainy);
+    this.adapt();
+  }
+
+  /** 畫一格；外面有自己的畫法就用那個 */
+  draw(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, rich: boolean): void {
+    const { scene } = this.parts;
+    if (this.out && this.town?.draw(renderer, scene, camera, rich)) return;
+    renderer.render(scene, camera);
   }
 
   leaveHome(): void {
@@ -122,6 +146,12 @@ export class Outing {
     sight.town = town;
     sight.actors = town?.scuffle.actors ?? this.parts.family;
     me.light(town?.surroundings ?? null);
+    this.adapt();
+  }
+
+  /** 下雨的傍晚，照在人身上的天光也暗 */
+  private adapt(): void {
+    dim(this.out && this.rainy ? 0.22 : 1);
   }
 
   private stand({ x, z, heading }: Stand, far: number): void {

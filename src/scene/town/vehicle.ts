@@ -37,7 +37,8 @@ export class Vehicle implements Seating {
   private lean = 0;
   private shaking = 0;
   private wailing = 0;
-  private ridden = false;
+  /** 你正在開 */
+  ridden = false;
 
   constructor(
     readonly name: string,
@@ -74,6 +75,27 @@ export class Vehicle implements Seating {
     const [ux, uz] = this.forward;
     const off = this.spec.half[1] + 3;
     return { x: this.at.x + uz * off, z: this.at.z - ux * off };
+  }
+
+  /** 有人在開 */
+  get running(): boolean {
+    return this.ridden || this.speed !== 0;
+  }
+
+  /** 車頭（1）或車尾（-1）的燈在哪；兩個輪子的只有一顆 */
+  lamps(end: 1 | -1): THREE.Vector3[] {
+    const [halfX, halfZ] = this.spec.half;
+    const sides = this.spec.alarm ? [-0.72, 0.72] : [0];
+    const [ux, uz] = this.forward;
+    return sides.map((side) => {
+      const [on, off] = [halfX * end * 0.98, halfZ * side];
+      const high = FLOOR + this.spec.high * (this.spec.alarm ? 0.42 : 0.6);
+      return new THREE.Vector3(
+        this.at.x + ux * on + uz * off,
+        high,
+        this.at.z + uz * on - ux * off,
+      );
+    });
   }
 
   /** 防盜器正在叫 */

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DUSK_UNIFORMS, WET, WET_UNIFORMS, WINDOWS } from './dusk';
 
 /** 整條街共用的：時間、遠處的顏色、光影圖、天空 */
 export interface Weather {
@@ -6,6 +7,16 @@ export interface Weather {
   readonly haze: { readonly value: THREE.Color };
   readonly light: { readonly value: THREE.Texture };
   readonly sky: { readonly value: THREE.Texture };
+  /** 0 是晴天，1 是下雨的傍晚 */
+  readonly dusk: { value: number };
+  readonly lamps: { readonly value: readonly THREE.Vector3[] };
+  /** 車頭燈在哪、照哪個方向；沒有車就是 0 */
+  readonly beamAt: { readonly value: THREE.Vector3 };
+  readonly beamTo: { readonly value: THREE.Vector3 };
+  /** 濕路面的倒影：圖、怎麼對上去、這台裝置有沒有畫 */
+  readonly mirror: { value: THREE.Texture | null };
+  readonly mirrorMatrix: { readonly value: THREE.Matrix4 };
+  readonly mirrored: { value: number };
 }
 
 const vertexShader = `
@@ -19,6 +30,9 @@ varying vec3 vTint;
 varying vec3 vWorld;
 uniform float repeat;
 uniform float time;
+#ifdef GLASS
+flat varying vec3 vRoom;
+#endif
 #ifdef SHADED
 #include <common>
 #include <shadowmap_pars_vertex>
@@ -28,6 +42,9 @@ void main() {
   // 存的是開根號的亮度，2.2 是最亮
   vTint = tint.rgb * tint.rgb * 2.2;
   vWorld = position;
+#ifdef GLASS
+  vRoom = position;
+#endif
 #ifdef LEAF
   float gust = sin(time * 1.1 + position.x * 0.021 + position.z * 0.017);
   float flutter = sin(time * 3.7 + position.x * 0.33 + position.y * 0.41 + position.z * 0.27);
@@ -61,13 +78,14 @@ const GLASS = `
   vec2 up = vec2(atan(bounce.z, bounce.x) / 6.2832 + 0.5, 1.0 - acos(abs(bounce.y)) / 1.5708 * 0.8);
   float pane = 1.0 - smoothstep(0.05, 0.22, dot(color.rgb, vec3(0.333)));
   float slant = 0.1 + 0.9 * pow(1.0 - abs(dot(across, toEye)), 4.0);
-  color.rgb += textureLod(sky, up, 3.0).rgb * slant * pane * 0.75;`;
+  color.rgb += textureLod(sky, up, 3.0).rgb * slant * pane * mix(0.75, 0.12, dusk);
+  ${WINDOWS}`;
 
 /** 太亮的地方慢慢收，不要一片死白；遠的地方淡到天空裡 */
 export const FINISH = `
   color.rgb = mix(color.rgb, 1.0 - exp(-color.rgb * 1.25), smoothstep(0.45, 1.1, color.rgb));
   float away = distance(cameraPosition, vWorld);
-  color.rgb = mix(haze, color.rgb, exp(-pow(away / 4200.0, 1.5)));`;
+  color.rgb = mix(haze, color.rgb, exp(-pow(away / mix(4200.0, 1900.0, dusk), 1.5)));`;
 
 const fragmentShader = `
 #include <common>
@@ -84,6 +102,13 @@ uniform sampler2D picture;
 uniform sampler2D light;
 uniform sampler2D sky;
 uniform vec3 haze;
+${DUSK_UNIFORMS}
+#ifdef WET
+${WET_UNIFORMS}
+#endif
+#ifdef GLASS
+flat varying vec3 vRoom;
+#endif
 #ifndef LEAF
 varying vec2 vLight;
 #endif
@@ -99,14 +124,32 @@ void main() {
   ${CUTOUT}
 #endif
   color.rgb *= vTint;
-#ifndef LEAF
+  vec3 toward = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+  toward *= sign(dot(toward, cameraPosition - vWorld));
+#ifdef LEAF
+  toward = normalize(toward + vec3(0.0, 1.0, 0.0));
+  color.rgb = mix(color.rgb, color.rgb * (GLOOM * 0.7 + lampsOn(vWorld, toward)), dusk);
+#else
   vec3 lit = texture2D(light, vLight).rgb;
   lit *= lit * 2.2;
 #ifdef SHADED
   // 人和車的影子是現算的：蓋住太陽，剩下天空的光；本來就在陰影裡的不會更暗
-  lit = mix(min(lit, SKYLIGHT), lit, getShadowMask());
+  float mask = getShadowMask();
+  vec3 gloomy = GLOOM * openSky(lit) + lampsOn(vWorld, toward) * mix(0.35, 1.0, mask);
+  lit = mix(min(lit, SKYLIGHT), lit, mask);
+#else
+  vec3 gloomy = GLOOM * openSky(lit) + lampsOn(vWorld, toward);
 #endif
-  color.rgb *= lit;
+  color.rgb *= mix(lit, gloomy, dusk);
+#endif
+#ifdef SIGN
+  // 招牌裡面有燈；白底黑字的只是牌子
+  vec3 board = texture2D(picture, vPicture).rgb;
+  float vivid = max(board.r, max(board.g, board.b)) - min(board.r, min(board.g, board.b));
+  color.rgb += board * vec3(1.0, 0.9, 0.78) * (0.3 + vivid) * (1.0 - abs(toward.y)) * dusk;
+#endif
+#ifdef WET
+  ${WET}
 #endif
 #ifdef GLASS
   ${GLASS}
@@ -122,6 +165,8 @@ const CUT = new Set(['leaf', 'sign']);
 const GROUND = new Set(['asphalt', 'concrete', 'pavers', 'grass', 'weeds', 'mark']);
 /** 影子裡只剩天空的光 */
 const SKYLIGHT = 'vec3(0.42, 0.48, 0.58)';
+/** 下雨會積水的 */
+const PAVED = new Set(['asphalt', 'concrete', 'pavers', 'mark']);
 const GLASSY = new Set(['fit', 'gate']);
 const SINGLE = new Set([...CUT, 'fit', 'gate', 'plain', 'mark']);
 /** 門窗都在同一張圖上 */
@@ -138,6 +183,8 @@ function traits(name: string, pictured: boolean): Readonly<Record<string, string
     ['CUTOUT', CUT.has(name)],
     ['GLASS', GLASSY.has(name)],
     ['SHADED', GROUND.has(name)],
+    ['WET', PAVED.has(name)],
+    ['SIGN', name === 'sign'],
     ['SKYLIGHT', GROUND.has(name), SKYLIGHT],
   ];
   return Object.fromEntries(

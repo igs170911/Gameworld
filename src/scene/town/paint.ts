@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DUSK_UNIFORMS } from './dusk';
 import { SUN } from './daylight';
 import type { Weather } from './surface';
 import { FINISH } from './surface';
@@ -39,6 +40,7 @@ uniform vec3 toSun;
 uniform vec3 sunlight;
 uniform vec3 skylight;
 uniform vec3 bounce;
+${DUSK_UNIFORMS}
 void main() {
 #ifdef PICTURE
   vec4 color = texture2D(picture, vPicture);
@@ -56,15 +58,18 @@ void main() {
   vec3 toEye = normalize(cameraPosition - vWorld);
   float lit = max(dot(facing, toSun), 0.0) * shade * smoothstep(0.1, 0.6, hidden);
   vec3 around = mix(bounce, skylight, facing.y * 0.5 + 0.5) * hidden;
-  color.rgb *= around + sunlight * lit;
+  vec3 evening = GLOOM * (0.35 + 0.65 * (facing.y * 0.5 + 0.5)) * hidden + lampsOn(vWorld, facing);
+  color.rgb *= mix(around + sunlight * lit, evening, dusk);
   vec3 mirror = reflect(-toEye, facing);
   vec2 up = vec2(atan(mirror.z, mirror.x) / 6.2832 + 0.5,
     1.0 - acos(clamp(abs(mirror.y), 0.0, 1.0)) / 1.5708 * 0.8);
   vec3 seen = mix(vec3(0.16, 0.15, 0.13), textureLod(sky, up, 3.0).rgb, smoothstep(-0.12, 0.1, mirror.y));
   float slant = 0.05 + 0.95 * pow(1.0 - max(dot(facing, toEye), 0.0), 5.0);
-  color.rgb += seen * slant * gloss * hidden;
+  // 淋濕了，更亮
+  color.rgb += seen * slant * mix(gloss, 0.16, dusk) * hidden;
+  color.rgb += lampsOn(vWorld, mirror) * pow(gloss, 0.5) * 0.12 * dusk;
   float glint = pow(max(dot(mirror, toSun), 0.0), mix(12.0, 260.0, gloss));
-  color.rgb += sunlight * glint * gloss * gloss * shade * 1.6;
+  color.rgb += sunlight * glint * gloss * gloss * shade * 1.6 * (1.0 - dusk);
   ${FINISH}
   gl_FragColor = color;
   #include <colorspace_fragment>
@@ -76,7 +81,7 @@ export function paint(
   picture: THREE.Texture | null = null,
   tint = '#ffffff',
 ): THREE.ShaderMaterial {
-  const { haze, sky } = weather;
+  const { haze, sky, dusk, lamps, beamAt, beamTo } = weather;
   return new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader,
@@ -86,6 +91,10 @@ export function paint(
     uniforms: {
       haze,
       sky,
+      dusk,
+      lamps,
+      beamAt,
+      beamTo,
       picture: { value: picture },
       tint: { value: new THREE.Color(tint) },
       shade: { value: 1 },
