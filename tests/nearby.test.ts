@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { roomBehind } from '../src/scene/follow';
 import { isBehind, nearestPerson } from '../src/scene/nearby';
+import { LIVING_ROOM_GROUND } from '../src/scene/livingRoomGround';
+import { arrive } from '../src/scene/terrain';
+
+arrive(LIVING_ROOM_GROUND);
 
 const people = [
-  { name: '阿嬤', neck: { x: 0, z: -7 } },
-  { name: '表妹', neck: { x: -5.5, z: -4.4 } },
+  { name: '阿嬤', whereabouts: { x: 0, z: -7 } },
+  { name: '表妹', whereabouts: { x: -5.5, z: -4.4 } },
 ];
 
 describe('面前的人', () => {
@@ -24,7 +28,7 @@ describe('面前的人', () => {
 });
 
 describe('從背後靠近', () => {
-  const sitting = { facing: 0, neck: { x: 0, z: -7 } };
+  const sitting = { facing: 0, whereabouts: { x: 0, z: -7 } };
 
   it('面向 +z 的人，-z 那邊才是背後', () => {
     expect(isBehind(sitting, { x: 0, z: -12 })).toBe(true);

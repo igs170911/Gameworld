@@ -1,22 +1,5 @@
 import * as THREE from 'three';
 
-/** 會動的人：表情位移、轉頭、呼吸 */
-const ALIVE = `
-attribute vec4 mood0, mood1, mood2, mood3, mood4, head;
-uniform float moods[5];
-uniform vec2 turn;
-uniform vec3 neck;
-uniform vec3 side;
-uniform float breath;
-
-vec3 swing(vec3 v, vec3 axis, float angle) {
-  return mix(dot(axis, v) * axis, v, cos(angle)) + cross(axis, v) * sin(angle);
-}
-vec3 pose(vec3 v) {
-  v = swing(v, side, turn.y * head.x);
-  return swing(v, vec3(0.0, 1.0, 0.0), turn.x * head.x);
-}`;
-
 const vertexShader = `
 attribute vec4 shine;
 varying vec2 vPicture;
@@ -27,28 +10,20 @@ varying vec3 vWorld;
 attribute vec3 glow;
 varying vec3 vGlow;
 #endif
-#ifdef PERSON
-${ALIVE}
-#endif
+#include <common>
+#include <shadowmap_pars_vertex>
 void main() {
-  vec3 place = position;
-  vec3 facing = normal;
-#ifdef PERSON
-  place += mood0.xyz * moods[0] + mood1.xyz * moods[1] + mood2.xyz * moods[2];
-  place += mood3.xyz * moods[3] + mood4.xyz * moods[4];
-  place = pose(place - neck) + neck;
-  facing = pose(facing);
-  place.y += breath * smoothstep(-2.0, 3.0, place.y);
-#endif
   vPicture = uv;
   vShine = shine.xy;
 #ifdef LEAF
   vGlow = glow;
 #endif
-  vNormalWorld = normalize(mat3(modelMatrix) * facing);
-  vec4 world = modelMatrix * vec4(place, 1.0);
-  vWorld = world.xyz;
-  gl_Position = projectionMatrix * viewMatrix * world;
+  vNormalWorld = normalize(mat3(modelMatrix) * normal);
+  vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+  vWorld = worldPosition.xyz;
+  gl_Position = projectionMatrix * viewMatrix * worldPosition;
+  vec3 transformedNormal = normalMatrix * normal;
+  #include <shadowmap_vertex>
 }`;
 
 /** 反光的光線會打到房間的哪面牆：這樣地板上的倒影位置才對 */
@@ -62,7 +37,7 @@ vec3 mirrored(vec3 ray) {
   return vWorld + ray * min(far.x, min(far.y, far.z)) - SEEN_FROM;
 }`;
 
-/** 頭髮和葉子有鏤空：邊緣收乾淨，再補吊燈照出來的光澤 */
+/** 葉子有鏤空：邊緣收乾淨，再補吊燈照出來的光澤 */
 const CUTOUT = `
   float width = max(fwidth(color.a), 0.0001);
   color.a = clamp((color.a - 0.38) / width + 0.5, 0.0, 1.0);
@@ -75,9 +50,23 @@ const CUTOUT = `
   float sheen = pow(saturate(dot(facing, halfway)), 26.0);
   color.rgb += sheen * SHEEN * (0.02 + color.rgb);`;
 
-/** 光影已經畫在貼圖上，這裡只補會隨視角變的反光 */
+/** 房間的光影是畫好的，人和飛來飛去的東西才需要即時的影子 */
+const SHADE = `
+  // 桌子擋住了燈，桌子底下本來就是暗的
+  vec3 ray = vWorld - LAMP;
+  vec2 through = LAMP.xz + ray.xz * (LAMP.y / max(LAMP.y - vWorld.y, 0.01));
+  float open = vWorld.y > -0.1 ? 1.0 : smoothstep(5.3, 5.9, length(through));
+  float lit = saturate(dot(facing, normalize(-ray)) * 2.5);
+  float far = 1.0 - smoothstep(16.0, 30.0, length(ray)) * 0.55;
+  color.rgb *= 1.0 - (1.0 - getShadowMask()) * DARK * open * lit * far;`;
+
+/** 光影已經畫在貼圖上，這裡只補影子和會隨視角變的反光 */
 const fragmentShader = `
 #include <common>
+#include <bsdfs>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
 varying vec2 vPicture;
 varying vec2 vShine;
 varying vec3 vNormalWorld;
@@ -114,6 +103,7 @@ void main() {
 #else
   color.a = 1.0;
 #endif
+  ${SHADE}
   vec3 bounce = mirrored(reflect(-toEye, facing));
   vec3 seen = textureLod(surroundings, equirectUv(normalize(bounce)), (1.0 - shine) * 5.0).rgb;
   float edge = 0.05 + 0.95 * pow(1.0 - saturate(dot(facing, toEye)), 5.0);
@@ -123,33 +113,28 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** 影子多黑 */
+const DARK = '0.62';
 /** SPREAD：貼圖平均亮度的倒數；SHEEN：光澤多強 */
-const CUTOUTS = {
-  wig: { CUTOUT: '', SHEEN: '0.7' },
-  leaf: { CUTOUT: '', LEAF: '', SPREAD: '2.86', SHEEN: '0.5' },
-} as const;
-
-type Uniforms = Record<string, THREE.IUniform>;
+const LEAF = { CUTOUT: '', LEAF: '', SPREAD: '2.86', SHEEN: '0.5' } as const;
 
 export interface Look {
   readonly picture: THREE.Texture;
   readonly surroundings: THREE.Texture;
   readonly tile?: THREE.Texture;
   readonly grain?: THREE.Texture;
-  readonly cutout?: 'wig' | 'leaf';
+  readonly leaf?: boolean;
   readonly veil?: boolean;
-  readonly person?: Uniforms;
 }
 
-/** 事先算好光影的表面。整間房子和人都用這一種材質 */
+/** 事先算好光影的表面。整間房子都用這一種材質 */
 export function bakedMaterial(look: Look): THREE.ShaderMaterial {
-  const { picture, surroundings, tile, grain, cutout, veil = false, person } = look;
-  const defines: Record<string, string> = {};
+  const { picture, surroundings, tile, grain, leaf = false, veil = false } = look;
+  const defines: Record<string, string> = { DARK };
   if (veil) defines['VEIL'] = '';
   if (tile) defines['FLOOR'] = '';
   if (grain) defines['GRAIN'] = '';
-  if (cutout) Object.assign(defines, CUTOUTS[cutout]);
-  if (person) defines['PERSON'] = '';
+  if (leaf) Object.assign(defines, LEAF);
   return new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader,
@@ -157,15 +142,16 @@ export function bakedMaterial(look: Look): THREE.ShaderMaterial {
     side: THREE.DoubleSide,
     toneMapped: false,
     transparent: veil,
-    // 髮絲邊緣交給抗鋸齒去融合，不必排順序
-    alphaToCoverage: cutout !== undefined,
+    // 葉子邊緣交給抗鋸齒去融合，不必排順序
+    alphaToCoverage: leaf,
     depthWrite: true,
+    lights: true,
     uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
       picture: { value: picture },
       surroundings: { value: surroundings },
       tile: { value: tile ?? null },
       grain: { value: grain ?? null },
-      ...person,
     },
   });
 }

@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   base: './',
-  assetsInclude: ['**/*.bin'],
+  assetsInclude: ['**/*.bin', '**/*.glb'],
   // 圖和聲音各自一個檔案，每張地圖一包，需要時才下載
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 6000 },
   test: {
@@ -17,8 +17,8 @@ export default defineConfig({
         'src/ui/clips.ts',
         'src/scene/layout.ts',
         'src/scene/handLayout.ts',
-        'src/scene/{view,cast,walker,nearby,follow,route}.ts',
-        'src/scene/player/performer.ts',
+        'src/scene/{view,cast,walker,collide,terrain,nearby,follow,route}.ts',
+        'src/scene/people/{performer,habits}.ts',
         'src/scene/fists.ts',
         'src/scene/props/{catalog,ground,tumble,pieces,props}.ts',
         'src/street/**',

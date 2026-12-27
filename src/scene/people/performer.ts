@@ -1,7 +1,25 @@
 export type Gait = 'walk' | 'run' | 'sneak';
-export type Posture = 'stand' | 'crouch' | 'rest' | 'guard' | 'cower' | 'down';
+export type Posture = 'stand' | 'crouch' | 'rest' | 'guard' | 'cower' | 'down' | 'table';
+/** 坐在牌桌邊的小動作 */
+export type Fidget =
+  | 'tableEase'
+  | 'tableLook'
+  | 'tableScratch'
+  | 'tableFace'
+  | 'tableHair'
+  | 'tableThink'
+  | 'tableYawn'
+  | 'tableNervous'
+  | 'tableShrug'
+  | 'tableLaugh'
+  | 'tableCheer'
+  | 'tableClap'
+  | 'tableAngry'
+  | 'tableTalk'
+  | 'tableToss';
 /** 做一次就停的動作 */
 export type Gesture =
+  | Fidget
   | 'jump'
   | 'pick'
   | 'throw'
@@ -10,6 +28,8 @@ export type Gesture =
   | 'stretch'
   | 'dance'
   | 'wave'
+  | 'laugh'
+  | 'cheer'
   | 'punch'
   | 'hook'
   | 'kick'
@@ -20,8 +40,8 @@ export type Gesture =
   | 'sitDown';
 
 /** 錄的時候每秒走多遠；播快一點或慢一點，腳才不會在地上滑 */
-const RECORDED: Record<Gait, number> = { walk: 10.7, run: 27.2, sneak: 7.9 };
-export const PACE: Record<Gait, number> = { walk: 9, run: 17, sneak: 5.5 };
+const RECORDED: Record<Gait, number> = { walk: 13.7, run: 28.7, sneak: 7.9 };
+export const PACE: Record<Gait, number> = { walk: 10.5, run: 19, sneak: 5.5 };
 /** 這些動作可以邊走邊做，其他的要站好 */
 const ON_THE_MOVE: ReadonlySet<Gesture> = new Set(['jump', 'roll']);
 /** 站著不走的時候播什麼；倒地只播一次，停在最後一格 */
@@ -32,9 +52,10 @@ const HOLDS: Record<Posture, string> = {
   guard: 'guard',
   cower: 'cower',
   down: 'fall',
+  table: 'table',
 };
 /** 這些姿勢不會動 */
-const FIXED: ReadonlySet<Posture> = new Set(['rest', 'cower', 'down']);
+const FIXED: ReadonlySet<Posture> = new Set(['rest', 'cower', 'down', 'table']);
 const STILL = 0.6;
 
 export interface Cue {

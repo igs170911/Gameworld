@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import type { CameraRig } from './cameraRig';
 import type { Actor } from './cast';
+import { blinkAt } from './cast';
 import type { Home } from './home';
 import { isBehind } from './nearby';
-import type { FigureModel } from './player/model';
-import type { Gesture, Posture } from './player/performer';
-import type { Spot } from './walker';
-import { glide, roomToFall } from './walker';
-import { Figure } from './player/figure';
+import type { Gesture, Posture } from './people/performer';
+import type { Spot } from './terrain';
+import { glide, roomToFall } from './collide';
+import { Figure } from './people/figure';
 
 /** 手伸得到多遠 */
 export const REACH = 6.5;
@@ -36,6 +36,7 @@ export class Presence {
   private stride = 0;
   private fallen: Spot | null = null;
   private figure: Figure | null = null;
+  private readonly light: THREE.Texture;
   private readonly hanging: readonly THREE.Mesh[];
 
   constructor(
@@ -43,19 +44,18 @@ export class Presence {
     private readonly rig: CameraRig,
     home: Home,
   ) {
+    this.light = home.surroundings;
     this.hanging = HANGING.map((name) => home.thing(name));
   }
 
-  /** 站起來才需要的角色，開始玩了再下載。回傳動作，其他人要借 */
-  async invite(): Promise<FigureModel['clips']> {
+  /** 站起來才看得到自己，開始玩了再下載 */
+  async invite(): Promise<void> {
     const [{ loadFigure }, { SELF }] = await Promise.all([
-      import('./player/model'),
-      import('./player/self'),
+      import('./people/model'),
+      import('./people/self'),
     ]);
-    const model = await loadFigure(SELF);
-    this.figure = new Figure(model);
+    this.figure = new Figure(await loadFigure(SELF, this.light));
     this.scene.add(this.figure.group);
-    return model.clips;
   }
 
   get posture(): Posture {
@@ -174,6 +174,7 @@ export class Presence {
     this.tread(dt);
     this.clearSight();
     figure.update(walker, dt);
+    figure.face.show({ blink: blinkAt(performance.now() / 1000, 0), smile: 0.2 });
     const { x, z } = walker.at;
     figure.group.visible =
       camera.position.distanceTo(new THREE.Vector3(x, walker.head, z)) > TOO_CLOSE;

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { here } from '../terrain';
+import { Face } from './face';
 import type { FigureModel } from './model';
 import type { Cue, Gait, Gesture } from './performer';
 import { Performer } from './performer';
 
-const FLOOR = -7.2;
 const FADE = 0.22;
 const TURN = 11;
 
@@ -34,30 +35,29 @@ export interface Whereabouts {
   readonly speed: number;
   readonly gait: Gait;
 }
-/** 伸懶腰的第幾秒手舉最高 */
-const HIGHEST = 1.1;
 /** 兩手舉高扛東西時，這些關節不聽走路的動作 */
-const ARMS = ['clav', 'armtw', 'arm', 'fore', 'foretw', 'hand'].flatMap((name) => [
-  `${name}L`,
-  `${name}R`,
-]);
+const ARMS = ['arm', 'fore', 'hand'].flatMap((name) => [`${name}L`, `${name}R`]);
 
-/** 一個站得起來的人：你和三個家人都用這個。位置由外面給，動作由 Performer 決定 */
+/** 一個人的身體：坐著、站著、打架都是同一個。位置由外面給，動作由 Performer 決定 */
 export class Figure {
   readonly group = new THREE.Group();
   readonly performer = new Performer();
+  readonly face: Face;
   /** 正用兩隻手把東西舉過頭 */
   lifting = false;
+  /** 右手指根，拿東西的時候跟著 */
+  readonly hand: THREE.Object3D | undefined;
   private readonly mixer: THREE.AnimationMixer;
   private playing: THREE.AnimationAction | null = null;
   private clip = '';
-  private readonly raised: readonly { bone: THREE.Bone; turn: THREE.Quaternion }[];
+  private readonly raised: readonly { bone: THREE.Object3D; turn: THREE.Quaternion }[];
+  private readonly shade = blob();
 
   constructor(private readonly model: FigureModel) {
     this.mixer = new THREE.AnimationMixer(model.body);
-    this.group.add(model.body, blob());
-    this.group.position.y = FLOOR;
-    this.group.visible = false;
+    this.group.add(model.body, this.shade);
+    this.face = new Face(model.body, model.meshes);
+    this.hand = model.body.getObjectByName('finger20R');
     this.raised = this.findArms();
   }
 
@@ -71,15 +71,11 @@ export class Figure {
     this.performer.perform(name, Math.max(0.1, this.lengthOf(name) - FADE));
   }
 
-  /** 右手在哪，拿東西的時候跟著 */
-  get hand(): THREE.Object3D | undefined {
-    return this.model.body.skeleton.getBoneByName('handR');
-  }
-
   update(place: Whereabouts, dt: number): void {
     const { group, performer } = this;
     performer.update(dt);
-    group.position.set(place.at.x, FLOOR, place.at.z);
+    group.position.set(place.at.x, here().room.floor, place.at.z);
+    this.shade.visible = performer.posture !== 'table';
     const turn = place.heading - group.rotation.y;
     group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * TURN));
     this.follow(performer.cue(place.speed, place.gait));
@@ -88,15 +84,12 @@ export class Figure {
     for (const { bone, turn: up } of this.raised) bone.quaternion.copy(up);
   }
 
-  /** 伸懶腰伸到最高的那一格，兩手剛好舉過頭 */
-  private findArms(): { bone: THREE.Bone; turn: THREE.Quaternion }[] {
-    const tracks = this.model.clips.get('stretch')?.tracks ?? [];
+  private findArms(): { bone: THREE.Object3D; turn: THREE.Quaternion }[] {
+    const tracks = this.model.clips.get('lift')?.tracks ?? [];
     return ARMS.flatMap((name) => {
-      const bone = this.model.body.skeleton.getBoneByName(name);
+      const bone = this.model.body.getObjectByName(name);
       const track = tracks.find((t) => t.name === `${name}.quaternion`);
-      if (!bone || !track) return [];
-      const frame = track.times.findIndex((time) => time >= HIGHEST);
-      return [{ bone, turn: new THREE.Quaternion().fromArray(track.values, frame * 4) }];
+      return bone && track ? [{ bone, turn: new THREE.Quaternion().fromArray(track.values) }] : [];
     });
   }
 

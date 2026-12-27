@@ -7,8 +7,8 @@ import { forward, personAhead, thingAhead } from './fists';
 import { Folk } from './folk';
 import { Hands, ME } from './hands';
 import type { Home } from './home';
-import { Figure } from './player/figure';
-import type { Gesture } from './player/performer';
+import { Figure } from './people/figure';
+import type { Gesture } from './people/performer';
 import type { Presence } from './presence';
 import type { Stuff } from './props/catalog';
 import type { Mishap, Target } from './props/props';
@@ -34,6 +34,11 @@ const FIST_FORCE = 30;
 const THROW = { ahead: 42, up: 12 } as const;
 const STRETCH = 4.4;
 
+/** 家人的檔案；客廳還在載的時候就先下載，不要一個等一個 */
+export async function fetchTeam(): Promise<void> {
+  await Promise.all([import('./people/model'), import('./people/crowd'), import('./people/moves')]);
+}
+
 /** 屋裡的打打鬧鬧：拿、丟、打、放鞭炮，還有家人怎麼還手 */
 export class Scuffle {
   /** 發生事情就通知 */
@@ -46,6 +51,7 @@ export class Scuffle {
   private readonly props = new Props();
   private readonly agenda = new Agenda();
   readonly arsenal: Arsenal;
+  private readonly light: THREE.Texture;
   private combo = 0;
 
   constructor(
@@ -53,6 +59,7 @@ export class Scuffle {
     private readonly me: Presence,
   ) {
     this.folk = home.actors.map((actor) => new Folk(actor, NATURES[actor.name]));
+    this.light = home.surroundings;
     this.hands = new Hands(this.props, me);
     this.arsenal = new Arsenal({ home, props: this.props, hands: this.hands, agenda: this.agenda });
     this.arsenal.onBang = (what) => {
@@ -62,17 +69,19 @@ export class Scuffle {
     for (const { target } of this.folk) home.group.add(target);
   }
 
-  /** 家人站起來的身體：動作跟你的一樣，所以等你的下載完再載 */
-  async gather(clips: Awaited<ReturnType<Presence['invite']>>): Promise<void> {
+  /** 三個家人進來坐好 */
+  async gather(): Promise<void> {
     const [{ loadFigure }, { CROWD }] = await Promise.all([
-      import('./player/model'),
-      import('./player/crowd'),
+      import('./people/model'),
+      import('./people/crowd'),
     ]);
-    for (const folk of this.folk) {
-      const figure = new Figure(await loadFigure(CROWD[folk.actor.name], clips));
-      this.group.add(figure.group);
-      folk.join(figure);
-    }
+    await Promise.all(
+      this.folk.map(async (folk) => {
+        const figure = new Figure(await loadFigure(CROWD[folk.actor.name], this.light));
+        this.group.add(figure.group);
+        folk.join(figure);
+      }),
+    );
   }
 
   /** 有人離開位子，牌局要等他 */
@@ -128,12 +137,12 @@ export class Scuffle {
     this.arsenal.flip(forward(this.me, 1.3));
   }
 
-  update(dt: number): void {
+  update(dt: number, time: number): void {
     this.agenda.update(dt);
     this.hands.update();
     for (const mishap of this.props.update(dt, this.targets())) this.report(mishap);
     for (const folk of this.folk) {
-      const what = folk.update(dt, { at: this.me.at, over: this.over });
+      const what = folk.update(dt, time, { at: this.me.at, over: this.over });
       const { phase } = folk.temper;
       this.arsenal.reserve(folk.actor.name, phase === 'seated' || phase === 'sitting');
       if (what) this.respond(folk, what);

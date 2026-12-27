@@ -2,11 +2,15 @@ import * as fc from 'fast-check';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { forward, thingAhead } from '../src/scene/fists';
+import { LIVING_ROOM_GROUND } from '../src/scene/livingRoomGround';
 import { PROPS, propOf } from '../src/scene/props/catalog';
 import { split } from '../src/scene/props/pieces';
 import type { Mishap } from '../src/scene/props/props';
 import { Props } from '../src/scene/props/props';
 import { sizeOf } from '../src/scene/props/tumble';
+import { arrive } from '../src/scene/terrain';
+
+arrive(LIVING_ROOM_GROUND);
 
 const FRAME = 1 / 30;
 const FLOOR = -7.2;

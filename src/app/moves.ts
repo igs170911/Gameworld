@@ -1,4 +1,4 @@
-import type { Gesture } from '../scene/player/performer';
+import type { Gesture } from '../scene/people/performer';
 import type { Stage } from '../scene/stage';
 import { find } from '../ui/dom';
 import type { Sound } from '../ui/sound';

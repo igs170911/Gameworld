@@ -28,7 +28,7 @@ interface Subject {
 }
 
 const SUBJECTS: Record<ViewMode, Subject> = {
-  seat: { high: -18, low: -66, side: 0.43 },
+  seat: { high: -15, low: -66, side: 0.5 },
   title: { high: -16, low: -70, side: 0.52 },
   walk: { high: 14, low: -42, side: 0.42 },
 };

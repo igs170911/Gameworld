@@ -5,6 +5,7 @@ const LEVELS = [
   { ratio: 2, shadows: true },
   { ratio: 1.5, shadows: true },
   { ratio: 1.25, shadows: false },
+  { ratio: 1, shadows: false },
 ] as const;
 const SLOW_FRAME = 0.034;
 const SAMPLE = 30;

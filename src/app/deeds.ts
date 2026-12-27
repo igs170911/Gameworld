@@ -1,5 +1,5 @@
 import type { Seat } from '../rules/types';
-import type { Gesture } from '../scene/player/performer';
+import type { Gesture } from '../scene/people/performer';
 import { showNote } from '../ui/note';
 import type { Brawl, World } from './brawl';
 import { someone, speak } from './chatter';

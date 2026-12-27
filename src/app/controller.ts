@@ -1,5 +1,6 @@
 import type { CardId, Game } from '../rules/types';
 import { layoutHand } from '../scene/handLayout';
+import type { CardTable } from '../scene/cardTable';
 import type { Stage } from '../scene/stage';
 import { find } from '../ui/dom';
 import { placeTag, renderBar, renderHand, renderTag } from '../ui/hud';
@@ -20,6 +21,14 @@ const DEAL_TIME = 1300;
 const RESULT_WAIT = 4200;
 const PATIENCE = 14_000;
 
+interface Parts {
+  readonly table: Table;
+  readonly cards: CardTable;
+  readonly stage: Stage;
+  readonly sound: Sound;
+  readonly family: Family;
+}
+
 /** 把牌局、3D 畫面、按鈕和聲音接起來，並控制節奏 */
 export class Controller {
   playing = false;
@@ -27,18 +36,25 @@ export class Controller {
   private halted = false;
   private timer = 0;
 
-  constructor(
-    private readonly table: Table,
-    private readonly stage: Stage,
-    private readonly sound: Sound,
-    private readonly family: Family,
-  ) {}
+  private readonly table: Table;
+  private readonly cards: CardTable;
+  private readonly stage: Stage;
+  private readonly sound: Sound;
+  private readonly family: Family;
+
+  constructor({ table, cards, stage, sound, family }: Parts) {
+    this.table = table;
+    this.cards = cards;
+    this.stage = stage;
+    this.sound = sound;
+    this.family = family;
+  }
 
   /** 開始或接著玩 */
   start(): void {
     this.playing = true;
     this.resize();
-    this.stage.sync(this.table.game, true);
+    this.cards.sync(this.table.game, true);
     this.refresh();
     this.schedule(DEAL_TIME);
     this.sound.deal();
@@ -115,8 +131,9 @@ export class Controller {
     const remarks = remarksOn(game, what, seat, Math.random);
     if (what === 'discard' || what === 'draw') this.family.chat(remarks);
     else this.family.tell(remarks);
+    if (what === 'discard') this.stage.play(seat);
     if (what === 'win') this.stage.celebrate();
-    this.stage.sync(game, false);
+    this.cards.sync(game, false);
     this.refresh();
     save(this.table.snapshot());
     this.schedule(PACE[this.table.settings.pace]);
@@ -191,7 +208,7 @@ export class Controller {
     const drawn = game.phase.name === 'act' && game.turn === ME ? game.phase.drawn : null;
     const area = layoutHand(window.innerWidth, window.innerHeight, cards.length);
     const top = find('hand').getBoundingClientRect().top;
-    this.stage.setHand(cards, area, top, selected);
+    this.cards.setHand(cards, area, top, selected);
     const buttons = cards.flatMap((card, i) => {
       const slot = area.slots[i];
       const state = {

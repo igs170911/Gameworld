@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Performer } from '../src/scene/player/performer';
+import { Performer } from '../src/scene/people/performer';
 
 describe('角色該播哪個動作', () => {
   it('站著不動、走路、跑步各播各的，腳步跟著速度', () => {
@@ -17,6 +17,14 @@ describe('角色該播哪個動作', () => {
     performer.posture = 'crouch';
     expect(performer.cue(0, 'sneak').clip).toBe('crouch');
     expect(performer.cue(5, 'sneak').clip).toBe('sneak');
+  });
+
+  it('坐在牌桌邊，椅子被推走也不會播走路', () => {
+    const performer = new Performer();
+    performer.posture = 'table';
+    expect(performer.cue(4, 'walk').clip).toBe('table');
+    performer.perform('tableToss', 1);
+    expect(performer.cue(0, 'walk').clip).toBe('tableToss');
   });
 
   it('坐在沙發上', () => {

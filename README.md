@@ -28,12 +28,14 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 
 ## 畫面怎麼來的
 
-客廳和三個家人是真的 3D 模型，光影事先用 Blender Cycles 算好貼在表面，所以手機不必即時算光線，又能走來走去。紙牌、影子和金幣是即時打光。
+客廳的光影事先用 Blender Cycles 算好貼在表面，所以手機不必即時算，又能走來走去。人、紙牌、金幣是即時打光，影子會落在房間裡（`baked.ts` 的 `SHADE`）。
 
-- `src/scene/assets/*.bin`：模型（壓縮過），由 `src/scene/bundle.ts` 讀取。人物另外帶五種表情的位移。
+- `src/scene/assets/*.bin`：模型（壓縮過），由 `src/scene/bundle.ts` 讀取。
 - `src/scene/assets/*.webp`：算好光影的貼圖。
-- 頭髮（`wig.webp`）和葉子（`leaf.webp`）的貼圖有鏤空；葉子重複用同一張圖，光影記在頂點上。
-- `src/scene/player/`：站起來的人。你和三個家人都是 `Figure`，共用同一份真人錄下來的動作，開始玩了才下載。`performer.ts` 決定現在播哪個動作。家人坐著是 `people.bin`，被惹到才換成站著的。
+- 葉子（`leaf.webp`）的貼圖有鏤空，重複用同一張圖，光影記在頂點上。
+- `src/scene/people/`：人。你和三個家人都是 `Figure`，坐著、站著、打架用同一個身體，全部的動作放在一份 `moves.glb` 共用。模型是標準的 glTF（meshopt 壓縮），一個人約 100 KB 加五張貼圖。
+  - `performer.ts` 決定現在播哪個動作，`habits.ts` 決定坐著時什麼時候抓頭、拍手，`face.ts` 是表情、轉頭和眼睛看哪裡。
+  - 要加一個人：放模型和貼圖，在 `crowd.ts` 加一筆，再到地圖的 `chairs` 給他一張椅子。
 - `src/scene/props/`：能拿、能丟、會打翻、會破的東西。`catalog.ts` 列出每樣多重、破了是什麼顏色，加一行就能拿；`tumble.ts` 算怎麼飛、怎麼滾。
 - `src/scene/scuffle.ts`：打架。`folk.ts` 是一個家人的身體，`hands.ts` 是你手上拿的，`arsenal.ts` 是拖鞋、鞭炮和掀桌。
 - `src/scene/atmosphere.ts`：燈暈、光束、飄在空中的灰塵。
@@ -47,14 +49,24 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 
 ## 加一個新地方
 
-客廳的門可以打開，門外以後會接新的場景。每個地方是一份 `Place`，列出要用的模型和貼圖，像 `src/scene/livingRoom.ts`。寫好後在 `src/scene/places.ts` 的 `MAPS` 加一行，再交給 `Home.load`。每張地圖打包成自己的一份，走到了才下載。
+客廳的門可以打開，門外以後會接新的場景。每個地方是一份 `Place`，像 `src/scene/livingRoom.ts`：
+
+- `models`、`pictures`：要用的模型和貼圖。
+- `ground`：地形（`terrain.ts`）。牆、桌子、櫃子在哪，走路、丟東西、鏡頭、逃跑路線都只看這一份。
+- `chairs`：誰坐在哪。
+
+寫好後在 `src/scene/places.ts` 的 `MAPS` 加一行，再交給 `Home.load`。每張地圖打包成自己的一份，走到了才下載。
+
+## 加一款新桌遊
+
+桌上玩什麼由 `Tabletop`（`src/scene/tabletop.ts`）決定，老鼠牌是 `cardTable.ts`。新的桌遊照這個介面寫一個交給 `Stage`，房間、人、走動、打架都不用改。規則放 `src/rules`，節奏由 `src/app/controller.ts` 控制。
 
 別人的手牌正面用跟牌面無關的亂數色塊蓋住，走到背後也猜不出來。
 
 素材：
 
-- 人物、衣服、眼鏡：[MakeHuman 社群素材](https://github.com/makehumancommunity)（CC0）。
-- 站起來的人的動作：[CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu)（可自由使用）。
+- 人物，和坐著、走路、聊天的動作：[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT，授權全文在 `src/scene/people/assets/LICENSE`）。衣服顏色、白髮和皺紋是另外改的。
+- 打架、翻滾、跳的動作：[CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu)（可自由使用）。
 - 木頭、牆面、布料的材質，還有電視、沙發、花瓶等家具：[Poly Haven](https://polyhaven.com)（CC0）。
 - 春聯和月曆的字：[霞鶩文楷 TC](https://github.com/lxgw/LxgwWenKaiTC)（OFL）。
 - 老照片、窗外夜景、電視畫面是 AI 產的圖（Z-Image），照片裡的人都不存在。

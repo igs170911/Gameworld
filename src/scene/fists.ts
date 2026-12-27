@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Folk } from './folk';
-import type { Spot } from './walker';
+import type { Spot } from './terrain';
 
 /** 拳腳打得到多遠、多偏 */
 const REACH = 4.6;

@@ -1,6 +1,11 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { glide, keepClear, roomToFall, Walker } from '../src/scene/walker';
+import { glide, keepClear, roomToFall } from '../src/scene/collide';
+import { LIVING_ROOM_GROUND } from '../src/scene/livingRoomGround';
+import { arrive } from '../src/scene/terrain';
+import { Walker } from '../src/scene/walker';
+
+arrive(LIVING_ROOM_GROUND);
 
 const FRAME = 1 / 60;
 

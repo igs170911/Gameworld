@@ -3,7 +3,7 @@ const TALKING = { distance: 8.5, angle: 0.75 } as const;
 
 interface Person {
   readonly name: string;
-  readonly neck: { readonly x: number; readonly z: number };
+  readonly whereabouts: { readonly x: number; readonly z: number };
 }
 interface Eye {
   readonly x: number;
@@ -14,8 +14,8 @@ interface Eye {
 /** 你面前最近的那個人；家人坐著比較矮，眼睛平視時不會剛好對到，所以只看方向 */
 export function nearestPerson(people: readonly Person[], eye: Eye): string | null {
   let best: { name: string; distance: number } | null = null;
-  for (const { name, neck } of people) {
-    const [dx, dz] = [neck.x - eye.x, neck.z - eye.z];
+  for (const { name, whereabouts } of people) {
+    const [dx, dz] = [whereabouts.x - eye.x, whereabouts.z - eye.z];
     const distance = Math.hypot(dx, dz);
     const turn = Math.atan2(-dx, -dz) - eye.yaw;
     const off = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
@@ -25,15 +25,15 @@ export function nearestPerson(people: readonly Person[], eye: Eye): string | nul
   return best?.name ?? null;
 }
 
-interface Sitting {
-  /** 臉朝向的角度 */
+interface Someone {
+  /** 身體朝向的角度 */
   readonly facing: number;
-  readonly neck: { readonly x: number; readonly z: number };
+  readonly whereabouts: { readonly x: number; readonly z: number };
 }
 
 /** 這個位置是不是在他背後，轉頭也看不到 */
-export function isBehind({ facing, neck }: Sitting, at: { x: number; z: number }): boolean {
-  const [dx, dz] = [at.x - neck.x, at.z - neck.z];
+export function isBehind({ facing, whereabouts }: Someone, at: { x: number; z: number }): boolean {
+  const [dx, dz] = [at.x - whereabouts.x, at.z - whereabouts.z];
   const ahead = dx * Math.sin(facing) + dz * Math.cos(facing);
   return ahead < -0.25 * Math.hypot(dx, dz);
 }

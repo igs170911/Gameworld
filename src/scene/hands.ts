@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import type { Presence } from './presence';
 import type { Props } from './props/props';
 
-/** 東西在手掌的哪裡，手骨頭自己的座標 */
-const GRIP = new THREE.Vector3(-0.35, -0.75, 0.25);
+/** 東西在手心的哪裡，從指根量 */
+const GRIP = new THREE.Vector3(0.3, -0.1, 0.05);
 export const ME = 'me';
 
-/** 手骨頭 → 手掌握住的位置 */
+/** 指根 → 手心握住的位置 */
 export const gripOf = (hand: THREE.Object3D): THREE.Vector3 => hand.localToWorld(GRIP.clone());
 
 /** 你手上拿的東西：小的握在手裡，大的舉過頭 */

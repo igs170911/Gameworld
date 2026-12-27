@@ -3,7 +3,8 @@ import { TABLE_RADIUS } from './layout';
 
 /** 房間的光影已經畫在貼圖上，這些燈只照紙牌和金幣 */
 export function addLights(scene: THREE.Scene): THREE.Light {
-  const lamp = new THREE.SpotLight('#ffd6a6', 330, 60, 1.15, 0.6);
+  const lamp = new THREE.SpotLight('#ffd6a6', 29, 0, 1.15, 0.6, 1);
+  // 真的燈衰減更快，但頭離燈很近會過曝，所以用比較緩的
   // 跟算光影時的吊燈同一個位置，影子方向才會一致
   lamp.position.set(0, 11, -0.2);
   lamp.target.position.set(0, 0, -0.2);

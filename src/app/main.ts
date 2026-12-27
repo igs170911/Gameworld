@@ -1,7 +1,9 @@
 import '../ui/style.css';
 import { CARD_FONT, drawAtlas, smallSprite } from '../art/cardAtlas';
 import { ZODIAC } from '../rules/config';
+import { CardTable } from '../scene/cardTable';
 import { Home } from '../scene/home';
+import { fetchTeam } from '../scene/scuffle';
 import { Stage } from '../scene/stage';
 import { find } from '../ui/dom';
 import { closeSheet, openSheet, wireSettings, wireSheets } from '../ui/sheets';
@@ -113,11 +115,13 @@ function wirePlay(resuming: boolean, start: () => void): void {
 }
 
 async function boot(): Promise<void> {
-  const [home] = await Promise.all([Home.load('livingRoom'), waitForFont()]);
+  const [home] = await Promise.all([Home.load('livingRoom'), waitForFont(), fetchTeam()]);
   const atlas = await drawAtlas(ZODIAC);
   document.documentElement.style.setProperty('--cards', `url(${smallSprite(atlas)})`);
   const canvas = find('scene') as HTMLCanvasElement;
-  const stage = new Stage(canvas, atlas, home);
+  const cards = new CardTable(atlas);
+  const stage = new Stage(canvas, home, cards);
+  await stage.gather();
   const saved = load();
   const table = new Table(saved, Math.random);
   const speaker = new Speaker(new Clips(index, fetchAudio));
@@ -125,7 +129,7 @@ async function boot(): Promise<void> {
   const voice = new Voice(speaker);
   const music = new Music(speaker);
   const family = new Family(stage, voice);
-  const controller = new Controller(table, stage, sound, family);
+  const controller = new Controller({ table, cards, stage, sound, family });
   const { roam, update } = goWild({ stage, sound, family, controller });
   wireSheets();
   wireSettingsTo(table, { sound, voice, music });
@@ -143,7 +147,7 @@ async function boot(): Promise<void> {
     stage.setHandVisible(true);
     controller.start();
     // 下載不到就看不到自己，其他照常
-    stage.invite().catch(() => undefined);
+    stage.me.invite().catch(() => undefined);
   });
 }
 
