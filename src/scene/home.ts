@@ -84,8 +84,8 @@ export class Home {
     const axle = cage && middleOf(cage);
     for (const part of parts.flatMap(separate))
       this.add(part, part.name === 'blades' ? axle : middleOf(part));
-    hangOutlook(this.thing('alley'), pictures.market, Math.PI);
-    hangOutlook(this.thing('outside'), pictures.night, 0);
+    hangOutlook(this.thing('alley'), pictures.doorway, Math.PI);
+    hangOutlook(this.thing('outside'), pictures.street, 0);
   }
 
   static async load(map: MapName): Promise<Home> {

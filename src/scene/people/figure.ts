@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { here } from '../terrain';
 import { Face } from './face';
 import type { FigureModel } from './model';
+import type { Outfit } from './outfit';
 import type { Cue, Gait, Gesture } from './performer';
 import { Performer } from './performer';
 
@@ -59,6 +60,18 @@ export class Figure {
     this.face = new Face(model.body, model.meshes);
     this.hand = model.body.getObjectByName('finger20R');
     this.raised = this.findArms();
+  }
+
+  /** 換一個地方，反射的光也要換 */
+  lightBy(surroundings: THREE.Texture): void {
+    this.model.outfit.lightBy(surroundings);
+    for (const { material } of this.model.meshes)
+      if (material instanceof THREE.MeshStandardMaterial) material.envMap = surroundings;
+  }
+
+  /** 身上的衣服 */
+  get outfit(): Outfit {
+    return this.model.outfit;
   }
 
   /** 這個動作多長 */

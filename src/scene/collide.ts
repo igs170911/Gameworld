@@ -1,5 +1,5 @@
 import type { Block, Spot } from './terrain';
-import { here } from './terrain';
+import { facing, here, within } from './terrain';
 
 /** 人的半徑 */
 const BODY = 1.6;
@@ -8,14 +8,15 @@ const LYING = 9;
 
 const clamp = (n: number, low: number, high: number): number => Math.min(high, Math.max(low, n));
 
-function pushFrom(block: Block, { x, z }: Spot): Spot {
-  const [dx, dz] = [x - block.x, z - block.z];
-  const overX = block.halfX + BODY - Math.abs(dx);
-  const overZ = block.halfZ + BODY - Math.abs(dz);
-  if (overX <= 0 || overZ <= 0) return { x, z };
-  return overX < overZ
-    ? { x: x + overX * (dx < 0 ? -1 : 1), z }
-    : { x, z: z + overZ * (dz < 0 ? -1 : 1) };
+function pushFrom(block: Block, spot: Spot): Spot {
+  const [along, across] = within(block, spot);
+  const overX = block.halfX + BODY - Math.abs(along);
+  const overZ = block.halfZ + BODY - Math.abs(across);
+  if (overX <= 0 || overZ <= 0) return spot;
+  const [a, b] =
+    overX < overZ ? [overX * (along < 0 ? -1 : 1), 0] : [0, overZ * (across < 0 ? -1 : 1)];
+  const [cos, sin] = facing(block);
+  return { x: spot.x + a * cos - b * sin, z: spot.z + a * sin + b * cos };
 }
 
 /** 把位置推到不會穿牆、穿桌子的地方 */
@@ -40,7 +41,8 @@ export function keepClear(spot: Spot): Spot {
 export function roomToFall({ x, z }: Spot, heading: number): Spot {
   const head = { x: x - Math.sin(heading) * LYING, z: z - Math.cos(heading) * LYING };
   const clear = keepClear(head);
-  return { x: x + clear.x - head.x, z: z + clear.z - head.z };
+  // 挪過去的地方也不能卡在牆裡
+  return keepClear({ x: x + clear.x - head.x, z: z + clear.z - head.z });
 }
 
 /** 往目標滑過去；dt 秒走剩下的一部分 */

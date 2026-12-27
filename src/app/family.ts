@@ -7,6 +7,8 @@ const PAUSE = 0.35;
 
 /** 家人開口：對話泡泡、聲音、嘴巴和表情一起來 */
 export class Family {
+  /** 你出門了，家人講話聽不到 */
+  away = false;
   private busyUntil = 0;
 
   constructor(
@@ -22,7 +24,7 @@ export class Family {
 
   /** 重要的話（胡牌、偷看被抓）：打斷別人，馬上講 */
   tell(remarks: readonly Remark[]): void {
-    if (remarks.length === 0) return;
+    if (remarks.length === 0 || this.away) return;
     this.voice.hush();
     let wait = 0;
     for (const remark of remarks) {

@@ -1,3 +1,4 @@
+import { Breeze } from './breeze';
 import type { Speaker } from './speaker';
 
 interface Note {
@@ -62,7 +63,7 @@ const isPlain = (noise: Noise): noise is keyof typeof PLAIN => noise in PLAIN;
 /** 音效：拍牌、倒茶這些用錄好的，提示音用合成的 */
 export class Sound {
   private on = true;
-  private outside: { stop(): void } | null = null;
+  private breeze: Breeze | null = null;
 
   constructor(private readonly speaker: Speaker) {}
 
@@ -80,10 +81,11 @@ export class Sound {
     if (!on) this.hearOutside(false);
   }
 
-  /** 門開著就聽得到外面的夜市 */
+  /** 門開著、或走到外面，就聽得到風和鳥叫 */
   hearOutside(open: boolean): void {
-    this.outside?.stop();
-    this.outside = open && this.on ? this.speaker.play('market', 0.5, true) : null;
+    this.breeze?.stop();
+    const { context } = this.speaker;
+    this.breeze = open && this.on && context ? new Breeze(context) : null;
   }
 
   /** 洗牌、發牌 */

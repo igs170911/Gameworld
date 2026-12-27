@@ -33,8 +33,9 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 - `src/scene/assets/*.bin`：模型（壓縮過），由 `src/scene/bundle.ts` 讀取。
 - `src/scene/assets/*.webp`：算好光影的貼圖。
 - 葉子（`leaf.webp`）的貼圖有鏤空，重複用同一張圖，光影記在頂點上。
-- `src/scene/people/`：人。你和三個家人都是 `Figure`，坐著、站著、打架用同一個身體，全部的動作放在一份 `moves.glb` 共用。模型是標準的 glTF（meshopt 壓縮），一個人約 100 KB 加五張貼圖。
+- `src/scene/people/`：人。你和三個家人都是 `Figure`，坐著、站著、打架用同一個身體，全部的動作放在一份 `moves.glb` 共用。模型是標準的 glTF（meshopt 壓縮），頭和骨架一份，衣服每件一份。
   - `performer.ts` 決定現在播哪個動作，`habits.ts` 決定坐著時什麼時候抓頭、拍手，`face.ts` 是表情、轉頭和眼睛看哪裡。
+  - `clothes.ts` 列出每一件衣服，`outfit.ts` 把它掛到這個人的骨架上；外套、褲子、鞋子、帽子各是一個模型，穿到了才下載。上衣是整件換（外套裡本來就有 T 恤），所以不會互相穿過去。要加一件：把模型和兩張貼圖放進 `assets/wear/`，在 `clothes.ts` 加一行，再放進 `src/app/closet.ts`。
   - 要加一個人：放模型和貼圖，在 `crowd.ts` 加一筆，再到地圖的 `chairs` 給他一張椅子。
 - `src/scene/props/`：能拿、能丟、會打翻、會破的東西。`catalog.ts` 列出每樣多重、破了是什麼顏色，加一行就能拿；`tumble.ts` 算怎麼飛、怎麼滾。
 - `src/scene/scuffle.ts`：打架。`folk.ts` 是一個家人的身體，`hands.ts` 是你手上拿的，`arsenal.ts` 是拖鞋、鞭炮和掀桌。
@@ -49,7 +50,9 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 
 ## 加一個新地方
 
-客廳的門可以打開，門外以後會接新的場景。每個地方是一份 `Place`，像 `src/scene/livingRoom.ts`：
+走出客廳大門是 `src/scene/town/`：一段真實比例的鄉下馬路。模型、貼圖、算好的光影另外打包，走出去才下載；`outing.ts` 負責把人送出去、接回來，`ground.ts` 是地形，`road.ts` 從光影圖查腳下有沒有太陽。
+
+每個室內的地方是一份 `Place`，像 `src/scene/livingRoom.ts`：
 
 - `models`、`pictures`：要用的模型和貼圖。
 - `ground`：地形（`terrain.ts`）。牆、桌子、櫃子在哪，走路、丟東西、鏡頭、逃跑路線都只看這一份。
@@ -68,8 +71,8 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 - 人物，和坐著、走路、聊天的動作：[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT，授權全文在 `public/licenses.txt`）。臉、皮膚和頭髮是重做的，衣服保留原本照片的皺褶和縫線，換了顏色和花布，布紋由著色器即時算出來：用 AI 產生的虛構人像（Z-Image Turbo，Apache-2.0）貼合到模型上，不是任何真人。
 - 打架、翻滾、跳的動作：[CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu)（可自由使用）。
 - 木頭、牆面、布料的材質，還有電視、沙發、花瓶等家具：[Poly Haven](https://polyhaven.com)（CC0）。
-- 春聯和月曆的字：[霞鶩文楷 TC](https://github.com/lxgw/LxgwWenKaiTC)（OFL）。
-- 老照片、窗外夜景、電視畫面是 AI 產的圖（Z-Image），照片裡的人都不存在。
+- 春聯、月曆和招牌的字：[霞鶩文楷 TC](https://github.com/lxgw/LxgwWenKaiTC)（OFL）。
+- 老照片、電視畫面、街道的材質（磁磚、柏油、鐵皮、樹葉）是 AI 產的圖（Z-Image），照片裡的人都不存在。
 - 說話聲（Qwen3-TTS）、音樂（ACE-Step）、音效（MOSS-SoundEffect）也是 AI 產的，聲音只用文字描述，沒有模仿任何真人。
 
 ## 檢查標準

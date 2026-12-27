@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Seat } from '../rules/types';
 import type { Home } from './home';
 import { nearestPerson } from './nearby';
+import type { Outdoors } from './outing';
 import type { Aim } from './presence';
 import { REACH } from './presence';
 import { propOf } from './props/catalog';
@@ -9,6 +10,8 @@ import type { Peek, Tabletop } from './tabletop';
 import { thingOf } from './things';
 import type { Walker } from './walker';
 
+/** 外面看到的家門口，從這裡回家 */
+export const GATE = 'gate';
 const TAG_HEIGHT = 2.6;
 const AHEAD = new THREE.Vector2(0, -0.1);
 
@@ -21,6 +24,8 @@ export interface ScreenPoint {
 
 /** 畫面上的位置和房間裡的東西互相對照。x 和 y 都是 0 到 1 */
 export class Sight {
+  /** 在外面的話是哪裡；null 是在家 */
+  town: Pick<Outdoors, 'hit'> | null = null;
   private readonly ray = new THREE.Raycaster();
 
   constructor(
@@ -45,6 +50,7 @@ export class Sight {
 
   /** 視線最先碰到桌上的牌；被別的東西擋住就不算 */
   board(x: number, y: number): Peek | null {
+    if (this.town) return null;
     const limit = this.look(new THREE.Vector2(x * 2 - 1, 1 - y * 2))?.distance ?? Infinity;
     return this.tabletop.look(this.ray, limit);
   }
@@ -56,6 +62,7 @@ export class Sight {
 
   /** 摸得到、拿得動、或是人 */
   useful(part: string): boolean {
+    if (part === GATE) return true;
     return thingOf(part) !== null || propOf(part) !== null || this.seatOf(part) !== null;
   }
 
@@ -64,11 +71,12 @@ export class Sight {
     const solid = this.look(AHEAD);
     const away = solid ? Math.hypot(solid.point.x - x, solid.point.z - z) : Infinity;
     if (solid && away < REACH && this.useful(solid.object.name)) return solid.object.name;
+    if (this.town) return null;
     return nearestPerson(this.home.actors, { x, z, yaw: heading + Math.PI });
   }
 
   private look(point: THREE.Vector2): THREE.Intersection | null {
     this.ray.setFromCamera(point, this.camera);
-    return this.home.hit(this.ray);
+    return (this.town ?? this.home).hit(this.ray);
   }
 }

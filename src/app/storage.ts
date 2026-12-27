@@ -1,6 +1,8 @@
 import type { Level } from '../ai/player';
 import { DEFAULT_RULES } from '../rules/config';
 import type { Game } from '../rules/types';
+import type { Look } from '../scene/people/clothes';
+import { readLook } from './closet';
 
 export interface Settings {
   readonly level: Level;
@@ -18,6 +20,8 @@ export interface Saved {
 }
 
 const KEY = 'laoshu';
+/** 穿什麼另外存，牌局重來衣服也不會變 */
+const LOOK_KEY = 'laoshu-look';
 /** 規則一改，舊的牌局就不能接著玩，所以把規則放進版本 */
 export const SAVE_VERSION = `2-${JSON.stringify(DEFAULT_RULES)}`;
 export const DEFAULT_SETTINGS: Settings = {
@@ -56,5 +60,21 @@ export function save(saved: Saved): void {
     localStorage.setItem(KEY, JSON.stringify(saved));
   } catch {
     // 無痕模式可能不能存，遊戲照樣能玩
+  }
+}
+
+export function loadLook(): Look {
+  try {
+    return readLook(JSON.parse(localStorage.getItem(LOOK_KEY) ?? 'null'));
+  } catch {
+    return readLook(null);
+  }
+}
+
+export function saveLook(look: Look): void {
+  try {
+    localStorage.setItem(LOOK_KEY, JSON.stringify(look));
+  } catch {
+    // 跟上面一樣，不能存就算了
   }
 }

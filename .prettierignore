@@ -2,3 +2,4 @@ dist
 coverage
 package-lock.json
 test-results
+src/scene/town/assets/ground.json

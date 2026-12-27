@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { TABLE_RADIUS } from './layout';
 
-/** 房間的光影已經畫在貼圖上，這些燈只照紙牌和金幣 */
-export function addLights(scene: THREE.Scene): THREE.Light {
+/** 房間的光影已經畫在貼圖上，這些燈只照人、紙牌和金幣 */
+export function roomLights(): { lamp: THREE.Light; group: THREE.Group } {
   const lamp = new THREE.SpotLight('#ffd6a6', 29, 0, 1.15, 0.6, 1);
   // 真的燈衰減更快，但頭離燈很近會過曝，所以用比較緩的
   // 跟算光影時的吊燈同一個位置，影子方向才會一致
@@ -15,9 +15,10 @@ export function addLights(scene: THREE.Scene): THREE.Light {
   lamp.shadow.radius = 4;
   lamp.shadow.camera.near = 3;
   lamp.shadow.camera.far = 24;
-  scene.add(lamp, lamp.target, new THREE.HemisphereLight('#ffe2bd', '#7a2c20', 1.1));
-  scene.add(shadowCatcher());
-  return lamp;
+  const group = new THREE.Group();
+  group.add(lamp, lamp.target, new THREE.HemisphereLight('#ffe2bd', '#7a2c20', 1.1));
+  group.add(shadowCatcher());
+  return { lamp, group };
 }
 
 /** 桌巾不受燈光影響，所以蓋一層透明的來接紙牌的影子 */

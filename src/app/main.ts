@@ -22,7 +22,7 @@ import { Family } from './family';
 import { wireCanvas } from './pointer';
 import type { Roam } from './roam';
 import type { Settings } from './storage';
-import { load, save } from './storage';
+import { load, loadLook, save } from './storage';
 import { Table } from './table';
 import { goWild } from './wild';
 
@@ -147,7 +147,7 @@ async function boot(): Promise<void> {
     stage.setHandVisible(true);
     controller.start();
     // 下載不到就看不到自己，其他照常
-    stage.me.invite().catch(() => undefined);
+    stage.me.invite(loadLook()).catch(() => undefined);
   });
 }
 

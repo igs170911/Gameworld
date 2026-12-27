@@ -4,6 +4,7 @@ import { Temper } from '../street/temper';
 import type { Actor } from './cast';
 import type { Figure } from './people/figure';
 import { Habits } from './people/habits';
+import type { Outfit } from './people/outfit';
 import type { Gait, Gesture, Posture } from './people/performer';
 import { headingFor } from './route';
 import type { Spot } from './terrain';
@@ -104,6 +105,11 @@ export class Folk {
 
   get hand(): THREE.Object3D | undefined {
     return this.figure?.hand;
+  }
+
+  /** 身上的衣服；人還沒到就沒有 */
+  get outfit(): Outfit | null {
+    return this.figure?.outfit ?? null;
   }
 
   /** 做一個動作；沒坐著、或正在忙就算了 */

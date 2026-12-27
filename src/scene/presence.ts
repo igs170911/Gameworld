@@ -4,6 +4,8 @@ import type { Actor } from './cast';
 import { blinkAt } from './cast';
 import type { Home } from './home';
 import { isBehind } from './nearby';
+import type { Look } from './people/clothes';
+import type { Outfit } from './people/outfit';
 import type { Gesture, Posture } from './people/performer';
 import type { Spot } from './terrain';
 import { glide, roomToFall } from './collide';
@@ -36,7 +38,7 @@ export class Presence {
   private stride = 0;
   private fallen: Spot | null = null;
   private figure: Figure | null = null;
-  private readonly light: THREE.Texture;
+  private readonly indoorLight: THREE.Texture;
   private readonly hanging: readonly THREE.Mesh[];
 
   constructor(
@@ -44,18 +46,34 @@ export class Presence {
     private readonly rig: CameraRig,
     home: Home,
   ) {
-    this.light = home.surroundings;
+    this.indoorLight = home.surroundings;
     this.hanging = HANGING.map((name) => home.thing(name));
   }
 
   /** 站起來才看得到自己，開始玩了再下載 */
-  async invite(): Promise<void> {
-    const [{ loadFigure }, { SELF }] = await Promise.all([
+  async invite(look: Look): Promise<void> {
+    const [{ loadFigure }, { selfIn }] = await Promise.all([
       import('./people/model'),
       import('./people/self'),
     ]);
-    this.figure = new Figure(await loadFigure(SELF, this.light));
+    this.figure = new Figure(await loadFigure(selfIn(look), this.indoorLight));
     this.scene.add(this.figure.group);
+  }
+
+  /** 身上照到哪裡的光；null 是家裡的 */
+  light(surroundings: THREE.Texture | null): void {
+    this.figure?.lightBy(surroundings ?? this.indoorLight);
+  }
+
+  /** 身上的衣服；還沒下載好就沒有 */
+  get outfit(): Outfit | null {
+    return this.figure?.outfit ?? null;
+  }
+
+  /** 轉過來面對鏡頭，換衣服才看得到正面 */
+  showFront(): void {
+    const { x, z } = this.rig.camera.position;
+    this.rig.walker.turnTo({ x, z });
   }
 
   get posture(): Posture {

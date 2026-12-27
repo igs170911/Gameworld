@@ -1,17 +1,19 @@
 import type { Aim } from '../scene/presence';
 import type { Stage, Tap } from '../scene/stage';
 import { propOf } from '../scene/props/catalog';
+import { GATE } from '../scene/sight';
 import type { Touch } from '../scene/things';
 import { thingOf } from '../scene/things';
 import { find } from '../ui/dom';
 import { showNote } from '../ui/note';
 import type { Sound } from '../ui/sound';
-import { closeTalk, showTalk } from '../ui/talkMenu';
+import { choice, closeTalk, showTalk } from '../ui/talkMenu';
 import type { Brawl } from './brawl';
 import { someone, speak } from './chatter';
 import type { Family } from './family';
 import { nameOf } from './narration';
 import type { Options } from './options';
+import type { Journey } from './journey';
 import type { Talk } from './talk';
 import { reactTo, VERBS } from './touches';
 
@@ -25,6 +27,7 @@ interface World {
   readonly brawl: Brawl;
   readonly options: Options;
   readonly family: Family;
+  readonly journey: Journey;
 }
 
 /** 站起來走動、坐回位子，還有摸家裡的東西 */
@@ -36,18 +39,20 @@ export class Roam {
   private readonly brawl: Brawl;
   private readonly options: Options;
   private readonly family: Family;
+  private readonly journey: Journey;
   private frame = 0;
   private near: string | null = null;
   /** 正要走過去用的東西 */
   private errand: string | null = null;
 
-  constructor({ stage, sound, talk, brawl, options, family }: World) {
+  constructor({ stage, sound, talk, brawl, options, family, journey }: World) {
     this.stage = stage;
     this.sound = sound;
     this.talk = talk;
     this.brawl = brawl;
     this.options = options;
     this.family = family;
+    this.journey = journey;
     find('poke').addEventListener('click', () => {
       if (this.near) this.use(this.near);
     });
@@ -55,7 +60,8 @@ export class Roam {
   }
 
   toggle(): void {
-    if (this.brawl.busy) return;
+    if (this.brawl.busy || this.journey.moving) return;
+    this.journey.hurryHome();
     this.walking = !this.walking;
     this.errand = null;
     this.talk.close();
@@ -109,10 +115,22 @@ export class Roam {
 
   private use(part: string): void {
     this.errand = null;
+    if (part === GATE) {
+      this.journey.goHome();
+      return;
+    }
     const thing = thingOf(part);
-    const choices = this.options.forThing(part, () => {
-      this.respond(this.stage.reach(part));
-    });
+    const choices = [
+      ...this.options.forThing(part, () => {
+        this.respond(this.stage.reach(part));
+      }),
+    ];
+    if (thing === 'door')
+      choices.unshift(
+        choice('出門走走', () => {
+          this.journey.goOut();
+        }),
+      );
     if (choices.length > 1) {
       find('poke').hidden = true;
       showTalk('要做什麼？', choices, { close: closeTalk });
@@ -123,6 +141,7 @@ export class Roam {
   }
 
   private verbFor(part: string): string | null {
+    if (part === GATE) return '回家';
     const seat = this.stage.sight.seatOf(part);
     if (seat !== null) return `找${nameOf(seat)}`;
     const thing = thingOf(part);

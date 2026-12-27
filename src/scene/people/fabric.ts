@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-/** 衣服的料子：織法、一張貼圖裡有幾條紗、紗有多立體、邊緣的絨毛感 */
+/** 衣服的料子：織法、1536 點的貼圖裡有幾條紗、紗有多立體、邊緣的絨毛感 */
 export interface Fabric {
   readonly knit: boolean;
   readonly yarns: number;
@@ -10,13 +10,16 @@ export interface Fabric {
 
 export const KNITWEAR: Fabric = { knit: true, yarns: 230, depth: 0.4, fuzz: 0.8 };
 export const TRACKSUIT: Fabric = { knit: false, yarns: 800, depth: 0.25, fuzz: 0.5 };
+/** 牛仔布：紗粗、挺，沒什麼毛 */
+export const DENIM: Fabric = { knit: false, yarns: 620, depth: 0.32, fuzz: 0.25 };
 export const COTTON: Fabric = { knit: false, yarns: 900, depth: 0.2, fuzz: 0.5 };
 
 /** 布紋用算的，不佔檔案，靠再近也清楚；遠到看不出來就淡掉，才不會閃 */
 const WEAVE = `
 float woven;
 vec3 weave(vec2 at) {
-	vec2 p = at * YARNS;
+	// 每件衣服的圖大小不一樣，紗的粗細要一樣
+	vec2 p = at * YARNS * vec2(textureSize(map, 0)) / 1536.0;
 	vec2 blur = fwidth(p);
 	float near = 1.0 - smoothstep(0.25, 0.7, max(blur.x, blur.y));
 #ifdef KNIT
@@ -65,7 +68,7 @@ export function tailor(material: THREE.MeshStandardMaterial, fabric: Fabric): vo
   material.onBeforeCompile = (shader, renderer): void => {
     before(shader, renderer);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${WEAVE}`)
+      .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\n${WEAVE}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${YARN}`)
       .replace('#include <normal_fragment_maps>', BUMPS)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${FUZZ}`);

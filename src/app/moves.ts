@@ -7,6 +7,7 @@ import type { Brawl } from './brawl';
 import type { Deeds } from './deeds';
 import type { Pranks } from './pranks';
 import type { Roam } from './roam';
+import type { Wardrobe } from './wardrobe';
 
 const SHOWS: readonly { readonly label: string; readonly gesture: Gesture }[] = [
   { label: '跳舞', gesture: 'dance' },
@@ -23,10 +24,11 @@ interface World {
   readonly deeds: Deeds;
   readonly brawl: Brawl;
   readonly pranks: Pranks;
+  readonly wardrobe: Wardrobe;
 }
 
 /** 「動作」按下去的選單 */
-function openMenu({ deeds, brawl, pranks }: World): void {
+function openMenu({ stage, deeds, brawl, pranks, wardrobe }: World): void {
   if (!find('talk').hidden) {
     closeTalk();
     return;
@@ -47,7 +49,10 @@ function openMenu({ deeds, brawl, pranks }: World): void {
       brawl.surrender();
     }),
   ];
-  showTalk('做動作', [...shows, ...wild], { close: closeTalk });
+  // 外面沒有牌桌可以掀，家人也不在
+  showTalk('做動作', [...wardrobe.quick(), ...shows, ...(stage.outing.out ? [] : wild)], {
+    close: closeTalk,
+  });
 }
 
 /** 站著是跳，蹲著是翻滾 */

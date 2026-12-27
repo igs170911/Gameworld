@@ -5,11 +5,13 @@ import type { Controller } from './controller';
 import { Deeds } from './deeds';
 import type { Family } from './family';
 import type { Move } from './mischief';
+import { Journey } from './journey';
 import { wireMoves } from './moves';
 import { Options } from './options';
 import { Pranks } from './pranks';
 import { Roam } from './roam';
 import { Talk } from './talk';
+import { Wardrobe } from './wardrobe';
 
 interface Parts {
   readonly stage: Stage;
@@ -40,12 +42,15 @@ export function goWild({ stage, sound, family, controller }: Parts): {
   });
   const deeds = new Deeds({ ...world, brawl });
   const talk = new Talk(sound, family);
-  const options = new Options({ stage, deeds, brawl, pranks });
-  const roam = new Roam({ stage, sound, family, talk, brawl, options });
-  wireMoves({ stage, sound, roam, deeds, brawl, pranks });
+  const wardrobe = new Wardrobe(world);
+  const options = new Options({ stage, deeds, brawl, pranks, wardrobe });
+  const journey = new Journey(world, brawl);
+  const roam = new Roam({ stage, sound, family, talk, brawl, options, journey });
+  wireMoves({ stage, sound, roam, deeds, brawl, pranks, wardrobe });
   const update = (dt: number): void => {
     brawl.update(dt);
     pranks.update(dt);
+    wardrobe.update(dt);
   };
   return { roam, update };
 }

@@ -71,7 +71,7 @@ export class Confetti {
   }
 }
 
-/** 窗外的煙火。點窗戶就放一陣子 */
+/** 窗外的沖天炮。點窗戶就放一陣子 */
 export class Fireworks {
   readonly points: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private readonly directions: THREE.Vector2[];

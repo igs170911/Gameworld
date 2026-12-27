@@ -38,7 +38,7 @@ export const VERBS: Record<Touch['thing'], string> = {
   calendar: '翻日曆',
   fu: '轉福字',
   couplet: '唸春聯',
-  window: '看煙火',
+  window: '看窗外',
   lantern: '搖燈籠',
   sofa: '坐沙發',
   cabinet: '開櫃子',
@@ -66,7 +66,7 @@ const SIMPLE: Record<Simple, Say> = {
   calendar: (random) => ({ note: `今天${any(DAYS, random)}`, noise: 'draw' }),
   fu: () => ({ note: '福倒了，福到了！', noise: 'ring' }),
   couplet: (random) => ({ note: any(COUPLETS, random), noise: 'ring' }),
-  window: () => ({ note: '外面在放煙火！', noise: 'boom' }),
+  window: () => ({ note: '有人在放沖天炮！', noise: 'boom' }),
   lantern: () => ({ note: '燈籠晃來晃去', noise: 'draw' }),
   sofa: () => ({ note: '坐下來休息一下', noise: 'slap' }),
   cabinet: () => ({ note: '裡面都是阿嬤的餅乾盒', noise: 'slap' }),
@@ -88,7 +88,7 @@ export function reactTo(touch: Touch, random: Random): Reaction {
   if (touch.thing === 'fan')
     return { note: touch.on ? '電扇開了，好涼' : '電扇關了', noise: 'click' };
   if (touch.thing === 'door')
-    return { note: touch.on ? '門開了，外面就是夜市' : '門關上了', noise: 'door' };
+    return { note: touch.on ? '門開了，外面有風吹進來' : '門關上了', noise: 'door' };
   if (touch.thing === 'cup') {
     return touch.full
       ? { note: '喝了一口熱茶', noise: 'pour' }

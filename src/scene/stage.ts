@@ -5,7 +5,8 @@ import { CameraRig } from './cameraRig';
 import type { Mood } from './cast';
 import { Confetti } from './celebration';
 import type { Home } from './home';
-import { addLights } from './lights';
+import { roomLights } from './lights';
+import { Outing } from './outing';
 import { Presence } from './presence';
 import { Quality } from './quality';
 import { Scuffle } from './scuffle';
@@ -36,6 +37,8 @@ export class Stage {
   private away: ReadonlySet<Seat> = new Set();
   /** 走動時的你 */
   readonly me: Presence;
+  /** 出門、回家 */
+  readonly outing: Outing;
   private showHand = false;
 
   constructor(
@@ -47,13 +50,24 @@ export class Stage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.autoClear = false;
-    this.quality = new Quality(this.renderer, addLights(this.scene));
+    const lights = roomLights();
+    this.quality = new Quality(this.renderer, lights.lamp);
     this.toys = new Toys(home);
     this.me = new Presence(this.scene, this.rig, home);
-    this.scene.add(home.group, tabletop.board, this.confetti.group, this.toys.fireworks.points);
     this.scuffle = new Scuffle(home, this.me);
     this.sight = new Sight(this.rig.camera, home, tabletop);
-    this.scene.add(this.atmosphere.group, this.scuffle.group);
+    const indoors = [
+      home.group,
+      tabletop.board,
+      this.confetti.group,
+      this.toys.fireworks.points,
+      this.atmosphere.group,
+      this.scuffle.group,
+      lights.group,
+    ];
+    this.scene.add(...indoors);
+    const { scene, rig, me, sight } = this;
+    this.outing = new Outing({ scene, rig, me, sight, indoors });
   }
 
   setHandVisible(visible: boolean): void {
@@ -183,6 +197,7 @@ export class Stage {
   private animate(time: number, dt: number): void {
     this.rig.update(dt);
     this.me.update(dt);
+    this.outing.update(time);
     this.scuffle.update(dt, time);
     this.seatEveryone();
     this.tabletop.update(dt);

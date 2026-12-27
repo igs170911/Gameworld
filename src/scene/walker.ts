@@ -50,6 +50,15 @@ export class Walker {
     this.heading = Math.PI;
   }
 
+  /** 直接站到某個地方 */
+  place(spot: Spot, heading: number): void {
+    this.at = keepClear(spot);
+    this.heading = heading;
+    this.speed = 0;
+    this.goal = null;
+    this.dashing = 0;
+  }
+
   /** 站、蹲，頭的高度跟著變 */
   pose(posture: Posture): void {
     this.head = HEAD[posture];

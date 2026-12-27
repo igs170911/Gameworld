@@ -3,8 +3,8 @@ import floorUrl from './assets/floor.webp';
 import furnitureUrl from './assets/furniture.webp';
 import grainUrl from './assets/grain.webp';
 import leafUrl from './assets/leaf.webp';
-import marketUrl from './assets/market.webp';
-import nightUrl from './assets/night.webp';
+import doorwayUrl from './assets/doorway.webp';
+import streetUrl from './assets/street.webp';
 import shellUrl from './assets/shell.webp';
 import showUrl from './assets/show.webp';
 import tableUrl from './assets/table.webp';
@@ -29,8 +29,8 @@ export const LIVING_ROOM: Place = {
     furniture: furnitureUrl,
     grain: grainUrl,
     leaf: leafUrl,
-    market: marketUrl,
-    night: nightUrl,
+    doorway: doorwayUrl,
+    street: streetUrl,
     shell: shellUrl,
     show: showUrl,
     table: tableUrl,

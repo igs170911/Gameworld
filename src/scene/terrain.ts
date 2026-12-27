@@ -7,6 +7,10 @@ export interface Spot {
 export interface Block extends Spot {
   readonly halfX: number;
   readonly halfZ: number;
+  /** 斜著擺的話轉了多少（弧度，從 x 往 z 轉） */
+  readonly turn?: number;
+  /** 頂端多高，鏡頭不能穿過去；沒寫就只擋人 */
+  readonly top?: number;
 }
 /** 圓的東西 */
 interface Round extends Spot {
@@ -53,4 +57,16 @@ export function arrive(terrain: Terrain): void {
 export function here(): Terrain {
   if (!current) throw new Error('還沒走進任何一張地圖');
   return current;
+}
+
+/** 方塊自己的 x 軸朝哪 */
+export function facing({ turn = 0 }: Block): readonly [number, number] {
+  return [Math.cos(turn), Math.sin(turn)];
+}
+
+/** 從方塊中心看，這個點在哪：沿著長邊、沿著短邊 */
+export function within(block: Block, { x, z }: Spot): readonly [number, number] {
+  const [cos, sin] = facing(block);
+  const [dx, dz] = [x - block.x, z - block.z];
+  return [dx * cos + dz * sin, dz * cos - dx * sin];
 }

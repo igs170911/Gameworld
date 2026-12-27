@@ -10,6 +10,7 @@ import type { Brawl } from './brawl';
 import type { Deeds } from './deeds';
 import type { Pranks } from './pranks';
 import { VERBS } from './touches';
+import type { Wardrobe } from './wardrobe';
 
 /** 送到嘴邊的 */
 const EATEN: ReadonlySet<Touch['thing']> = new Set(['orange', 'seeds', 'cup']);
@@ -19,6 +20,7 @@ interface World {
   readonly deeds: Deeds;
   readonly brawl: Brawl;
   readonly pranks: Pranks;
+  readonly wardrobe: Wardrobe;
 }
 
 /** 對一個人、一樣東西能做的每件事，做成選單 */
@@ -27,12 +29,14 @@ export class Options {
   private readonly deeds: Deeds;
   private readonly brawl: Brawl;
   private readonly pranks: Pranks;
+  private readonly wardrobe: Wardrobe;
 
-  constructor({ stage, deeds, brawl, pranks }: World) {
+  constructor({ stage, deeds, brawl, pranks, wardrobe }: World) {
     this.stage = stage;
     this.deeds = deeds;
     this.brawl = brawl;
     this.pranks = pranks;
+    this.wardrobe = wardrobe;
   }
 
   /** 走動的時候，對人不只能說話 */
@@ -48,6 +52,7 @@ export class Options {
       choice('偷拿瓜子', () => {
         this.deeds.steal(seat);
       }),
+      this.wardrobe.suggest(seat),
     ];
     if (!armed) return actions;
     const toss = choice('丟過去', () => {
@@ -60,6 +65,13 @@ export class Options {
   forThing(part: string, use: () => void): readonly TalkChoice[] {
     const thing = thingOf(part);
     const choices: TalkChoice[] = [];
+    if (thing === 'cabinet')
+      choices.push({
+        label: '換衣服',
+        choose: () => {
+          this.wardrobe.open();
+        },
+      });
     if (thing)
       choices.push(
         choice(VERBS[thing], () => {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { roomBehind } from './follow';
+import type { Spot } from './terrain';
 import type { Insets, ViewMode } from './view';
 import { EYE, frameView, radians } from './view';
 import { Walker } from './walker';
@@ -70,6 +71,21 @@ export class CameraRig {
     this.yaw = 0;
     this.tilt = 0;
     this.frame();
+  }
+
+  /** 看得到多遠；外面很大，近的地方就不用太細 */
+  see(far: number): void {
+    this.camera.near = far > 1000 ? 1.5 : 0.4;
+    this.camera.far = far;
+  }
+
+  /** 走進另一張地圖，馬上站好，不要從舊的位置滑過去 */
+  arrive(spot: Spot, heading: number): void {
+    const { walker, now } = this;
+    walker.place(spot, heading);
+    this.yaw = now.yaw = heading - Math.PI;
+    this.tilt = 0;
+    now.head.set(walker.at.x, walker.head, walker.at.z);
   }
 
   /** 搖桿：ahead 往前、aside 往右，-1 到 1 */

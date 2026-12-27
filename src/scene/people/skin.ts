@@ -4,16 +4,14 @@ import type { Fabric } from './fabric';
 import { tailor } from './fabric';
 import { soften } from './flesh';
 
-/** 模型的四個部分：身體、頭、有鏤空的（頭髮和睫毛）、眼珠 */
-const PARTS = ['body', 'head', 'opacity', 'eye'] as const;
+/** 模型的部分：頭、有鏤空的（頭髮和睫毛）、眼珠；衣服和手另外穿上去 */
+const PARTS = ['head', 'opacity', 'eye'] as const;
 type Part = (typeof PARTS)[number];
 
 /** 貼圖：顏色和凹凸；頭髮只有顏色 */
 export interface Skins {
-  readonly body: readonly [string, string];
   readonly head: readonly [string, string];
   readonly opacity: readonly [string];
-  readonly fabric: Fabric;
 }
 
 const loader = new THREE.TextureLoader();
@@ -31,11 +29,10 @@ async function picture(url: string | undefined, colored: boolean): Promise<THREE
 /** 牆壁和桌巾反射回來的光，臉的陰影面才看得清楚 */
 const FILL = 1.35;
 /** 臉和手的補光，兩邊一樣膚色才接得起來 */
-const BOUNCE = { body: 0.22, head: 0.22, opacity: 0, eye: 0 };
+const BOUNCE = { head: 0.22, opacity: 0, eye: 0 };
 /** 人像拍得比較白，壓下來才像在燈泡底下 */
 const WARM = '#d8ccbd';
 const LOOKS: Record<Part, THREE.MeshStandardMaterialParameters> = {
-  body: { roughness: 0.86, color: WARM },
   head: { roughness: 0.56, color: WARM },
   // 髮絲邊緣交給抗鋸齒去融合，不必排順序
   opacity: { roughness: 0.72, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide },
@@ -52,6 +49,20 @@ function material(
   return made;
 }
 
+/** 一件衣服的料子；手也畫在上衣的圖裡，所以跟皮膚一樣處理 */
+export async function clothSkin(
+  [color, bumps]: readonly [string | undefined, string | undefined],
+  fabric: Fabric,
+  light: THREE.Texture,
+): Promise<THREE.MeshStandardMaterial> {
+  const [map, normalMap] = await Promise.all([picture(color, true), picture(bumps, false)]);
+  const look = { roughness: 0.86, color: WARM, envMap: light, envMapIntensity: FILL };
+  const made = new THREE.MeshStandardMaterial({ ...look, map, normalMap });
+  soften(made, BOUNCE.head);
+  tailor(made, fabric);
+  return made;
+}
+
 /** 穿上貼圖，才照得到客廳的燈 */
 export async function dress(
   meshes: readonly THREE.SkinnedMesh[],
@@ -63,9 +74,7 @@ export async function dress(
       const [color, bumps] = part === 'eye' ? [iris] : skins[part];
       const [map, normalMap] = await Promise.all([picture(color, true), picture(bumps, false)]);
       const look = { map, normalMap, envMap: light, envMapIntensity: FILL };
-      const made = material(part, look);
-      if (part === 'body') tailor(made, skins.fabric);
-      return [part, made] as const;
+      return [part, material(part, look)] as const;
     }),
   );
   const wardrobe = new Map<string, THREE.Material>(materials);
