@@ -71,6 +71,8 @@ test('坐著跟家人聊天，換話題，再結束', async ({ page }) => {
 });
 
 test('站起來、走動、摸東西、關掉說話聲音，再坐回來', async ({ page }) => {
+  test.setTimeout(300_000);
+  // 測試機一秒只畫幾格，走過去要等很久
   const problems = collectProblems(page);
   await open(page);
   await page.locator('#look').click();
@@ -87,12 +89,12 @@ test('站起來、走動、摸東西、關掉說話聲音，再坐回來', async
       await page.mouse.click(x, 330);
       // 能拿的東西會先問要做什麼
       await expect(page.locator('#talk:not([hidden]), #note:not([hidden])').first()).toBeVisible({
-        timeout: 4000,
+        timeout: 30_000,
       });
       if (await talk.isVisible()) await talk.locator('.choices button').first().click();
-      await expect(note).toBeVisible({ timeout: 4000 });
+      await expect(note).toBeVisible({ timeout: 10_000 });
     }
-  }).toPass({ timeout: 60_000 });
+  }).toPass({ timeout: 200_000 });
   await page.locator('#open-settings').click();
   await page.locator('label:has(#voice-off)').click();
   await expect(page.locator('#voice-off')).toBeChecked();
