@@ -6,8 +6,6 @@ import { EYE, frameView, radians } from './view';
 import type { Mount } from './walker';
 import { Walker } from './walker';
 
-/** 坐著時眼睛的位置 */
-const HOME = new THREE.Vector3(...EYE);
 const NONE: Insets = { top: 0, bottom: 0 };
 /** 還能往上、往下、往旁邊轉多少 */
 const REACH = {
@@ -29,6 +27,9 @@ const SOFA_YAW = radians(62);
 const TRAIL = 1.6;
 /** 走動時鏡頭離頭多遠、往右肩偏多少 */
 const BEHIND = { distance: 15, shoulder: 2.4, skin: 0.4 } as const;
+/** 背後沒地方退的時候，鏡頭升高、往下看，自己的背才不會擋住半個畫面 */
+const CROWDED = { lift: 6.5, bow: 0.3 } as const;
+const UP = new THREE.Vector3(0, 1, 0);
 
 /** 眼睛：坐著轉頭，或站起來走動 */
 export class CameraRig {
@@ -50,6 +51,8 @@ export class CameraRig {
     pitch: this.framing.pitch,
     spread: this.framing.spread,
     behind: 0,
+    /** 背後有多擠，0 是很空 */
+    tight: 0,
     head: new THREE.Vector3(...EYE),
   };
 
@@ -141,6 +144,8 @@ export class CameraRig {
     now.head.lerp(new THREE.Vector3(walker.at.x, walker.head, walker.at.z), ease);
     now.behind += ((this.mode === 'walk' ? 1 : 0) - now.behind) * ease;
     camera.rotation.set(now.pitch, now.yaw, 0);
+    now.tight += (this.crowding() * now.behind - now.tight) * ease;
+    camera.rotation.x -= CROWDED.bow * now.tight;
     this.stepBack(now.behind);
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(now.spread));
     camera.updateProjectionMatrix();
@@ -153,14 +158,16 @@ export class CameraRig {
     this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * TRAIL));
   }
 
-  /** 坐在位子上，眼睛已經不動了 */
-  get still(): boolean {
-    return this.mode !== 'walk' && this.now.head.distanceTo(HOME) < 0.05;
-  }
-
   /** 頭現在在哪：家人會看著這裡 */
   get head(): THREE.Vector3 {
     return this.now.head;
+  }
+
+  /** 背後的牆有多近 */
+  private crowding(): number {
+    if (this.walker.mount) return 0;
+    const back = new THREE.Vector3(Math.sin(this.now.yaw), 0, Math.cos(this.now.yaw));
+    return 1 - roomBehind(this.now.head, back, BEHIND.distance) / BEHIND.distance;
   }
 
   /** 鏡頭從頭的位置往後退，碰到牆就靠近一點 */
@@ -174,6 +181,7 @@ export class CameraRig {
     const { distance, shoulder } = mount ? { distance: mount.distance, shoulder: 0 } : BEHIND;
     const aside = roomBehind(now.head, right, shoulder * share);
     const start = now.head.clone().addScaledVector(right, aside);
+    start.y += roomBehind(start, UP, CROWDED.lift * now.tight);
     const far = Math.max(0, roomBehind(start, back, distance * share + skin) - skin * share);
     camera.position.copy(start).addScaledVector(back, far);
   }

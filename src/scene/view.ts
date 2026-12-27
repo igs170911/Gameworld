@@ -28,8 +28,8 @@ interface Subject {
 }
 
 const SUBJECTS: Record<ViewMode, Subject> = {
-  seat: { high: -15, low: -66, side: 0.5 },
-  title: { high: -16, low: -70, side: 0.52 },
+  seat: { high: -15, low: -66, side: 0.56 },
+  title: { high: -16, low: -70, side: 0.58 },
   walk: { high: 14, low: -42, side: 0.42 },
 };
 /** 橫拿手機很矮：桌子靠自己這邊可以少看一點，但家人的表情一定要看得到 */

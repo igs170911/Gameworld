@@ -108,17 +108,6 @@ export class Folk {
     return this.figure?.outfit ?? null;
   }
 
-  /** 換成照片的時候不畫 3D 的身體，泡泡和點選也要對準照片裡的臉；null 是換回來 */
-  pose(face: Spot3 | null): void {
-    if (this.figure) this.figure.group.visible = !face;
-    if (face) this.mark(face, face);
-  }
-
-  private mark({ x, y, z }: Spot3, body: Spot): void {
-    this.actor.whereabouts = { x, y, z };
-    this.target.position.set(body.x, y + 2 - TALL / 2, body.z);
-  }
-
   /** 做一個動作；沒坐著、或正在忙就算了 */
   gesture(name: Gesture): void {
     const { figure, temper } = this;
@@ -150,12 +139,14 @@ export class Folk {
 
   /** 身體、臉、頭的位置，每一格更新一次 */
   private live(dt: number, figure: Figure): void {
-    const { actor } = this;
+    const { actor, target } = this;
     figure.update(this, dt);
     actor.facing = figure.group.rotation.y;
     figure.face.show(actor.shapes);
     figure.face.look(actor.gaze, actor.watching ?? this.focus);
-    this.mark(figure.face.place, this.at);
+    const { x, y, z } = figure.face.place;
+    actor.whereabouts = { x, y, z };
+    target.position.set(this.at.x, y + 2 - TALL / 2, this.at.z);
   }
 
   protected change(phase: Phase, figure: Figure): void {

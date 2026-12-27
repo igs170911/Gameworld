@@ -38,7 +38,6 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
   - `clothes.ts` 列出每一件衣服，`outfit.ts` 把它掛到這個人的骨架上；外套、褲子、鞋子、帽子各是一個模型，穿到了才下載。上衣是整件換（外套裡本來就有 T 恤），所以不會互相穿過去。要加一件：把模型和兩張貼圖放進 `assets/wear/`，在 `clothes.ts` 加一行，再放進 `src/app/closet.ts`。
   - 要加一個人：放模型和貼圖，在 `crowd.ts` 加一筆，再到地圖的 `chairs` 給他一張椅子。
 - `src/scene/props/`：能拿、能丟、會打翻、會破的東西。`catalog.ts` 列出每樣多重、破了是什麼顏色，加一行就能拿；`tumble.ts` 算怎麼飛、怎麼滾。
-- `src/scene/gallery.ts`：你坐著打牌時，家人換成寫實照片。坐著的眼睛不會移動，所以一張正對著你的圖看起來就是真人；站起來走動就換回 3D 的人。`people/photo.ts` 負責表情混合、眨眼、講話、呼吸和配合吊燈的顏色，圖在 `assets/photo/`：每人一張半身、一張脫掉外套的、六個表情拼成一張。
 - `src/scene/scuffle.ts`：打架。`folk.ts` 是一個家人的身體，`hands.ts` 是你手上拿的，`arsenal.ts` 是拖鞋、鞭炮和掀桌。
 - `src/scene/atmosphere.ts`：燈暈、光束、飄在空中的灰塵。
 - `src/scene/things.ts`：每樣能摸的東西叫什麼名字；`toys.ts` 決定怎麼動，`src/app/touches.ts` 決定寫什麼字、發什麼聲音。

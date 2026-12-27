@@ -39,12 +39,6 @@ export class Outfit {
     private light: THREE.Texture,
   ) {}
 
-  /** 有沒有穿外套 */
-  get coated(): boolean {
-    const top = this.wanted.get('top');
-    return !!top && CLOTHES[top].outer;
-  }
-
   /** 從頭到腳穿好 */
   async dress(look: Look): Promise<void> {
     await Promise.all([
