@@ -81,9 +81,15 @@ test('站起來、走動、摸東西、關掉說話聲音，再坐回來', async
   await page.keyboard.up('d');
   // 牆上掛滿東西：點一個地方，人會自己走過去摸
   const note = page.locator('#note');
+  const talk = page.locator('#talk');
   await expect(async () => {
     for (const x of [130, 260]) {
       await page.mouse.click(x, 330);
+      // 能拿的東西會先問要做什麼
+      await expect(page.locator('#talk:not([hidden]), #note:not([hidden])').first()).toBeVisible({
+        timeout: 4000,
+      });
+      if (await talk.isVisible()) await talk.locator('.choices button').first().click();
       await expect(note).toBeVisible({ timeout: 4000 });
     }
   }).toPass({ timeout: 60_000 });
@@ -119,5 +125,38 @@ test('走動時跳、蹲下、做動作，再偷一把瓜子', async ({ page }) 
   await expect(steal).toBeVisible({ timeout: 150_000 });
   await steal.click();
   await expect(note).toHaveText(/瓜子/);
+  expect(problems).toEqual([]);
+});
+
+test('拿鞭炮丟出去、揮拳，惹火全家再坐回去打牌', async ({ page }) => {
+  test.setTimeout(300_000);
+  const problems = collectProblems(page);
+  await open(page);
+  await page.locator('#look').click();
+  const talk = page.locator('#talk');
+  const act = async (name: string): Promise<void> => {
+    await page.locator('#act').click();
+    await talk.getByRole('button', { name }).click();
+  };
+  const toss = page.locator('#throw');
+  await expect(async () => {
+    await act('放鞭炮');
+    await expect(toss).toBeVisible({ timeout: 5000 });
+  }).toPass({ timeout: 60_000 });
+  await frames(page, 60);
+  await toss.click();
+  await expect(toss).toBeHidden({ timeout: 60_000 });
+  // 炸翻東西，全家都生氣了
+  await expect(page.locator('#stars')).toHaveText(/★/, { timeout: 60_000 });
+  await page.locator('#hit').click();
+  await frames(page, 60);
+  await expect(async () => {
+    // 被打趴的時候要等一下才能動
+    if (await page.locator('#verdict').isVisible()) await frames(page, 90);
+    await page.locator('#look').click();
+    await expect(page.locator('#bar')).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 120_000 });
+  await expect(page.locator('.pick').first()).toBeVisible();
+  await expect(page.locator('#street')).toBeHidden();
   expect(problems).toEqual([]);
 });

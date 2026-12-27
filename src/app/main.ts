@@ -16,15 +16,13 @@ import { Speaker } from '../ui/speaker';
 import { wireStick } from '../ui/stick';
 import { Voice } from '../ui/voice';
 import { Controller } from './controller';
-import { Deeds } from './deeds';
 import { Family } from './family';
-import { wireMoves } from './moves';
 import { wireCanvas } from './pointer';
-import { Roam } from './roam';
+import type { Roam } from './roam';
 import type { Settings } from './storage';
 import { load, save } from './storage';
 import { Table } from './table';
-import { Talk } from './talk';
+import { goWild } from './wild';
 
 const FONT_WAIT = 4000;
 
@@ -82,13 +80,19 @@ function wireSettingsTo(table: Table, heard: Heard): void {
   });
 }
 
-function runLoop(stage: Stage, controller: Controller, roam: Roam): void {
+function runLoop(
+  stage: Stage,
+  controller: Controller,
+  roam: Roam,
+  update: (dt: number) => void,
+): void {
   const frame = (time: number): void => {
     if (!document.hidden) {
-      stage.render(time);
+      const dt = stage.render(time);
       if (controller.playing) {
         controller.placeTags();
         roam.tick();
+        update(dt);
       }
     }
     requestAnimationFrame(frame);
@@ -122,11 +126,7 @@ async function boot(): Promise<void> {
   const music = new Music(speaker);
   const family = new Family(stage, voice);
   const controller = new Controller(table, stage, sound, family);
-  const deeds = new Deeds(stage, sound, family, (move) => {
-    controller.settle(move);
-  });
-  const roam = new Roam(stage, sound, new Talk(sound, family), deeds);
-  wireMoves({ stage, sound, roam, deeds });
+  const { roam, update } = goWild({ stage, sound, family, controller });
   wireSheets();
   wireSettingsTo(table, { sound, voice, music });
   wireTop(controller, roam);
@@ -135,7 +135,7 @@ async function boot(): Promise<void> {
     stage.steer(ahead, aside);
   });
   controller.resize();
-  runLoop(stage, controller, roam);
+  runLoop(stage, controller, roam, update);
   wirePlay(saved !== null, () => {
     sound.unlock();
     music.start();
@@ -143,7 +143,7 @@ async function boot(): Promise<void> {
     stage.setHandVisible(true);
     controller.start();
     // 下載不到就看不到自己，其他照常
-    stage.me.invite().catch(() => undefined);
+    stage.invite().catch(() => undefined);
   });
 }
 

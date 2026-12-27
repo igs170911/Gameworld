@@ -14,14 +14,15 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 
 ## 分層
 
-| 資料夾  | 做什麼             | 不能依賴       |
-| ------- | ------------------ | -------------- |
-| `rules` | 規則和計分，純函式 | 其他全部、畫面 |
-| `ai`    | 電腦怎麼打         | 畫面           |
-| `art`   | 牌面插畫           | 牌局流程、3D   |
-| `scene` | 3D 場景            | 電腦、操作介面 |
-| `ui`    | 按鈕、視窗、聲音   | 電腦、3D       |
-| `app`   | 把上面接起來       |                |
+| 資料夾   | 做什麼                       | 不能依賴       |
+| -------- | ---------------------------- | -------------- |
+| `rules`  | 規則和計分，純函式           | 其他全部、畫面 |
+| `ai`     | 電腦怎麼打                   | 畫面           |
+| `art`    | 牌面插畫                     | 牌局流程、3D   |
+| `street` | 打架的規矩：脾氣、星星、血量 | 畫面、牌局     |
+| `scene`  | 3D 場景                      | 電腦、操作介面 |
+| `ui`     | 按鈕、視窗、聲音             | 電腦、3D       |
+| `app`    | 把上面接起來                 |                |
 
 分層由 ESLint 強制，違反就不會過。
 
@@ -32,13 +33,17 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 - `src/scene/assets/*.bin`：模型（壓縮過），由 `src/scene/bundle.ts` 讀取。人物另外帶五種表情的位移。
 - `src/scene/assets/*.webp`：算好光影的貼圖。
 - 頭髮（`wig.webp`）和葉子（`leaf.webp`）的貼圖有鏤空；葉子重複用同一張圖，光影記在頂點上。
-- `src/scene/player/`：走動時看得到的你。模型、骨架和真人錄下來的動作包成一份，開始玩了才下載。`performer.ts` 決定現在播哪個動作，`carry.ts` 管拿在手上和丟出去的東西。
+- `src/scene/player/`：站起來的人。你和三個家人都是 `Figure`，共用同一份真人錄下來的動作，開始玩了才下載。`performer.ts` 決定現在播哪個動作。家人坐著是 `people.bin`，被惹到才換成站著的。
+- `src/scene/props/`：能拿、能丟、會打翻、會破的東西。`catalog.ts` 列出每樣多重、破了是什麼顏色，加一行就能拿；`tumble.ts` 算怎麼飛、怎麼滾。
+- `src/scene/scuffle.ts`：打架。`folk.ts` 是一個家人的身體，`hands.ts` 是你手上拿的，`arsenal.ts` 是拖鞋、鞭炮和掀桌。
 - `src/scene/atmosphere.ts`：燈暈、光束、飄在空中的灰塵。
 - `src/scene/things.ts`：每樣能摸的東西叫什麼名字；`toys.ts` 決定怎麼動，`src/app/touches.ts` 決定寫什麼字、發什麼聲音。
 - `src/ui/assets/sounds.mp3`、`voices.mp3`：音效和音樂一包、語音一包，`audio.json` 是目錄（`src/ui/clips.ts`）。語音等開始玩了才下載。
 - `src/app/lines.json`：家人的台詞。每句都有錄音，改了字要重錄，測試會檢查有沒有漏。
 - `src/app/offers.ts`：你可以跟每個家人說什麼。
-- `src/app/mischief.ts`：偷東西會不會被抓、賠多少。`deeds.ts` 負責演出來，`moves.ts` 是跳、蹲、丟的按鈕和按鍵（空白鍵、C、F，按住 Shift 用跑的）。
+- `src/street/`：跟這個客廳無關，以後別的地方也能用。`temper.ts` 是一個人被惹到會衝過來、丟拖鞋還是跑掉，`wanted.ts` 是星星，`vitals.ts` 是血量。
+- `src/app/brawl.ts`：打架的結果：聲音、台詞、被打趴、被抓到。`pranks.ts` 是搶劫、放鞭炮、掀桌，`options.ts` 是對每樣東西能做的選單。被打倒的人過幾秒會自己爬起來。
+- `src/app/mischief.ts`：偷東西會不會被抓、賠多少。`deeds.ts` 負責演出來，`moves.ts` 是跳、蹲、丟的按鈕和按鍵（空白鍵跳、C 蹲、F 丟、G 放下、E 打，按住 Shift 用跑的）。
 
 ## 加一個新地方
 
@@ -49,7 +54,7 @@ npm run simulate -- 400 1   # 模擬 400 局看平不平衡，1 是亂數種子
 素材：
 
 - 人物、衣服、眼鏡：[MakeHuman 社群素材](https://github.com/makehumancommunity)（CC0）。
-- 你的動作：[CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu)（可自由使用）。
+- 站起來的人的動作：[CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu)（可自由使用）。
 - 木頭、牆面、布料的材質，還有電視、沙發、花瓶等家具：[Poly Haven](https://polyhaven.com)（CC0）。
 - 春聯和月曆的字：[霞鶩文楷 TC](https://github.com/lxgw/LxgwWenKaiTC)（OFL）。
 - 老照片、窗外夜景、電視畫面是 AI 產的圖（Z-Image），照片裡的人都不存在。

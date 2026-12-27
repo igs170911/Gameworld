@@ -20,7 +20,14 @@ const UP = new THREE.Vector3(0, 1, 0);
 /** 門的絞鍊離門中心多遠、開多大；以後要通到別的地方就從這扇門接 */
 const DOOR = { hinge: 4.3, angle: -1.45 } as const;
 /** 有好幾個的東西，動被點到的那個；其他整組一起動 */
-const EACH: ReadonlySet<Movable> = new Set(['lantern', 'couplet', 'plant']);
+const EACH: ReadonlySet<Movable> = new Set([
+  'lantern',
+  'couplet',
+  'plant',
+  'frames',
+  'pillow',
+  'altar',
+]);
 
 /** 客廳裡每樣能摸的東西 */
 export class Toys {

@@ -39,7 +39,7 @@ describe('摸東西', () => {
 
   it('零件的名字對得到東西，不認識的就不能摸', () => {
     expect(thingOf('blades')).toBe('fan');
-    expect(thingOf('candles')).toBe('altar');
+    expect(thingOf('candles1')).toBe('altar');
     expect(thingOf('door')).toBe('door');
     expect(thingOf('floor')).toBeNull();
   });

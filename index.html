@@ -44,9 +44,16 @@
     <div id="moves">
       <button type="button" id="throw" class="btn main" hidden>丟</button>
       <button type="button" id="act" class="btn">動作</button>
+      <button type="button" id="hit" class="btn">打</button>
+      <button type="button" id="drop" class="btn" hidden>放下</button>
       <button type="button" id="crouch" class="btn">蹲</button>
       <button type="button" id="jump" class="btn">跳</button>
     </div>
+    <div id="street" role="img" hidden><span id="stars"></span><span id="hearts"></span></div>
+    <section id="verdict" role="alert" hidden>
+      <b id="verdict-title"></b>
+      <p id="verdict-detail"></p>
+    </section>
     <section id="talk" aria-label="跟家人說話" hidden></section>
     <p id="note" role="status" hidden></p>
     <p id="say-1" class="say" hidden></p>

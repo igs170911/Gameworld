@@ -46,7 +46,7 @@ export class Talk {
     const pages = Math.ceil(all.length / PER_PAGE);
     const start = (this.page % pages) * PER_PAGE;
     const choices = all.slice(start, start + PER_PAGE);
-    showTalk(`跟${nameOf(seat)}說`, choices, {
+    showTalk(`找${nameOf(seat)}`, choices, {
       more: () => {
         this.page++;
         this.render(seat);

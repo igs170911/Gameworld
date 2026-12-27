@@ -1,14 +1,11 @@
 import * as THREE from 'three';
-import type { Walker } from '../walker';
-import type { PlayerModel } from './model';
-import type { Cue, Gesture } from './performer';
+import type { FigureModel } from './model';
+import type { Cue, Gait, Gesture } from './performer';
 import { Performer } from './performer';
 
 const FLOOR = -7.2;
 const FADE = 0.22;
 const TURN = 11;
-/** 鏡頭貼到頭上時就不畫自己，不然會看到頭的裡面 */
-const TOO_CLOSE = 4.5;
 
 /** 腳底下那一圈淡淡的影子 */
 function blob(): THREE.Mesh {
@@ -30,25 +27,45 @@ function blob(): THREE.Mesh {
   return mesh;
 }
 
-/** 走動時看得到的你：位置跟著 Walker，動作由 Performer 決定 */
-export class Player {
+/** 身體現在在哪、面向哪裡、走多快 */
+export interface Whereabouts {
+  readonly at: { readonly x: number; readonly z: number };
+  readonly heading: number;
+  readonly speed: number;
+  readonly gait: Gait;
+}
+/** 伸懶腰的第幾秒手舉最高 */
+const HIGHEST = 1.1;
+/** 兩手舉高扛東西時，這些關節不聽走路的動作 */
+const ARMS = ['clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR'] as const;
+
+/** 一個站得起來的人：你和三個家人都用這個。位置由外面給，動作由 Performer 決定 */
+export class Figure {
   readonly group = new THREE.Group();
   readonly performer = new Performer();
+  /** 正用兩隻手把東西舉過頭 */
+  lifting = false;
   private readonly mixer: THREE.AnimationMixer;
   private playing: THREE.AnimationAction | null = null;
   private clip = '';
+  private readonly raised: readonly { bone: THREE.Bone; turn: THREE.Quaternion }[];
 
-  constructor(private readonly model: PlayerModel) {
+  constructor(private readonly model: FigureModel) {
     this.mixer = new THREE.AnimationMixer(model.body);
     this.group.add(model.body, blob());
     this.group.position.y = FLOOR;
     this.group.visible = false;
+    this.raised = this.findArms();
+  }
+
+  /** 這個動作多長 */
+  lengthOf(name: Gesture): number {
+    return this.model.clips.get(name)?.duration ?? 0;
   }
 
   perform(name: Gesture): void {
-    const seconds = this.model.clips.get(name)?.duration ?? 0;
     this.clip = '';
-    this.performer.perform(name, Math.max(0.1, seconds - FADE));
+    this.performer.perform(name, Math.max(0.1, this.lengthOf(name) - FADE));
   }
 
   /** 右手在哪，拿東西的時候跟著 */
@@ -56,16 +73,28 @@ export class Player {
     return this.model.body.skeleton.getBoneByName('handR');
   }
 
-  update(walker: Walker, camera: THREE.Vector3, dt: number): void {
+  update(place: Whereabouts, dt: number): void {
     const { group, performer } = this;
     performer.update(dt);
-    const { x, z } = walker.at;
-    group.position.set(x, FLOOR, z);
-    const turn = walker.heading - group.rotation.y;
+    group.position.set(place.at.x, FLOOR, place.at.z);
+    const turn = place.heading - group.rotation.y;
     group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * TURN));
-    this.follow(performer.cue(walker.speed, walker.gait));
+    this.follow(performer.cue(place.speed, place.gait));
     this.mixer.update(dt);
-    group.visible = camera.distanceTo(new THREE.Vector3(x, walker.head, z)) > TOO_CLOSE;
+    if (!this.lifting) return;
+    for (const { bone, turn: up } of this.raised) bone.quaternion.copy(up);
+  }
+
+  /** 伸懶腰伸到最高的那一格，兩手剛好舉過頭 */
+  private findArms(): { bone: THREE.Bone; turn: THREE.Quaternion }[] {
+    const tracks = this.model.clips.get('stretch')?.tracks ?? [];
+    return ARMS.flatMap((name) => {
+      const bone = this.model.body.skeleton.getBoneByName(name);
+      const track = tracks.find((t) => t.name === `${name}.quaternion`);
+      if (!bone || !track) return [];
+      const frame = track.times.findIndex((time) => time >= HIGHEST);
+      return [{ bone, turn: new THREE.Quaternion().fromArray(track.values, frame * 4) }];
+    });
   }
 
   private follow({ clip, rate, once }: Cue): void {

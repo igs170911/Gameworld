@@ -13,6 +13,8 @@ export const TABLE_RADIUS = 4.7;
 /** 自己、右邊、對面、左邊；角度從正對面算起。左右兩家往後坐一點，手機才看得到 */
 const SEAT_ANGLES = [Math.PI, 0.9, 0, -0.9] as const;
 
+/** 掉在地上的牌 */
+const SPILL = -7.15;
 const UP = -Math.PI / 2;
 const DOWN = Math.PI / 2;
 const POOL = { columns: 8, left: -2.05, top: -1.35, dx: 0.59, dy: 0.86, scale: 0.86 } as const;
@@ -87,6 +89,12 @@ function shownHandPose(seat: Seat, index: number, count: number): Pose {
   };
 }
 
+/** 人離開位子：手牌蓋在桌上，不能趁機偷看 */
+function laidPose(seat: Seat, index: number, count: number): Pose {
+  const pose = shownHandPose(seat, index, count);
+  return { ...pose, turn: [DOWN, 0, SEAT_ANGLES[seat] ?? 0] };
+}
+
 function meldPoses(seat: Seat, meld: Meld, order: number, revealed: boolean): Pose[] {
   const spot = MELD_SPOTS[seat] ?? MELD_SPOTS[0];
   const x = spot.x + (order % spot.columns) * spot.dx;
@@ -100,19 +108,33 @@ function meldPoses(seat: Seat, meld: Meld, order: number, revealed: boolean): Po
 }
 
 /** 從牌局狀態算出每一張牌該在哪裡。畫面只負責讓牌飛過去 */
-export function layoutTable(game: Game): Map<CardId, Pose> {
+export function layoutTable(game: Game, away: ReadonlySet<Seat> = new Set()): Map<CardId, Pose> {
   const poses = new Map<CardId, Pose>();
   const over = game.phase.name === 'over';
   const pending = game.phase.name === 'claim' ? game.phase.discard.card : null;
   game.wall.forEach((card, i) => poses.set(card, pilePose(i, game.wall.length)));
   game.river.forEach(({ card }, i) => poses.set(card, card === pending ? SPOTLIGHT : poolPose(i)));
   game.players.forEach((player, seat) => {
-    const place = over ? shownHandPose : handPose;
+    const waiting = away.has(seat) ? laidPose : handPose;
+    const place = over ? shownHandPose : waiting;
     sortHand(player.hand).forEach((card, i) => poses.set(card, place(seat, i, player.hand.length)));
     player.melds.forEach((meld, order) => {
       const spots = meldPoses(seat, meld, order, over);
       meld.cards.forEach((card, i) => poses.set(card, spots[i] ?? SPOTLIGHT));
     });
   });
+  return poses;
+}
+
+/** 掀桌以後，全部的牌散在桌子周圍的地上 */
+export function scatter(game: Game): Map<CardId, Pose> {
+  const poses = layoutTable(game);
+  let i = 0;
+  for (const card of poses.keys()) {
+    i++;
+    const [angle, far] = [i * 2.4, 5 + ((i * 7.3) % 7)];
+    const at = [Math.sin(angle) * far, SPILL + i * 0.004, Math.cos(angle) * far] as const;
+    poses.set(card, { at, turn: [i % 3 === 0 ? UP : DOWN, 0, i * 1.7], scale: 1 });
+  }
   return poses;
 }

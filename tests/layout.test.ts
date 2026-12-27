@@ -4,7 +4,7 @@ import { DEFAULT_RULES } from '../src/rules/config';
 import { newGame } from '../src/rules/game';
 import { seededRandom } from '../src/rules/random';
 import { layoutHand } from '../src/scene/handLayout';
-import { layoutTable, TABLE_RADIUS } from '../src/scene/layout';
+import { layoutTable, scatter, TABLE_RADIUS } from '../src/scene/layout';
 import { cards, eaten, table } from './helpers';
 
 describe('牌桌擺位', () => {
@@ -33,6 +33,18 @@ describe('牌桌擺位', () => {
       ids.filter((id) => (poses.get(id)?.turn[0] ?? 0) < 0).length;
     expect(faceUp(cards('鼠鼠鼠鼠'))).toBe(1);
     expect(faceUp(cards('牛牛牛牛'))).toBe(0);
+  });
+
+  it('離開位子的人，手牌蓋在桌上；掀桌後 120 張都掉在地上', () => {
+    const game = newGame(DEFAULT_RULES, 0, seededRandom(5));
+    const poses = layoutTable(game, new Set([2]));
+    const facing = (seat: number): number[] =>
+      (game.players[seat]?.hand ?? []).map((card) => poses.get(card)?.turn[0] ?? 0);
+    expect(facing(2).every((turn) => turn > 1.5)).toBe(true);
+    expect(facing(1).every((turn) => turn < 1)).toBe(true);
+    const spilt = [...scatter(game).values()];
+    expect(spilt).toHaveLength(120);
+    expect(spilt.every(({ at }) => at[1] < -6)).toBe(true);
   });
 
   it('吃來的牌全部攤開', () => {

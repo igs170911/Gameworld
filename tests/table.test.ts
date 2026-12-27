@@ -44,6 +44,15 @@ describe('Table 一個人對三個電腦', () => {
     }
   });
 
+  it('掀桌重發：分數不變，莊家不變', () => {
+    const table = new Table(null, seededRandom(4));
+    const { scores, game } = table;
+    table.redeal();
+    expect(table.game).not.toBe(game);
+    expect(table.game.dealer).toBe(game.dealer);
+    expect(table.scores).toEqual(scores);
+  });
+
   it('第一次點是選牌，換一張點不會丟，再點同一張才丟', () => {
     const table = new Table(null, seededRandom(1));
     const [first = -1, second = -1] = handOrder(table.game, ME);

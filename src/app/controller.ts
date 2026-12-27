@@ -23,6 +23,8 @@ const PATIENCE = 14_000;
 /** 把牌局、3D 畫面、按鈕和聲音接起來，並控制節奏 */
 export class Controller {
   playing = false;
+  /** 桌子被掀了，等重新發牌 */
+  private halted = false;
   private timer = 0;
 
   constructor(
@@ -59,7 +61,7 @@ export class Controller {
 
   placeTags(): void {
     for (const seat of [1, 2, 3]) {
-      const { x, y, behind } = this.stage.tagPoint(seat);
+      const { x, y, behind } = this.stage.sight.tagPoint(seat);
       placeTag(seat, x * window.innerWidth, y * window.innerHeight, behind);
     }
   }
@@ -83,8 +85,23 @@ export class Controller {
     save(this.table.snapshot());
   }
 
+  /** 桌子被掀了：牌局先停 */
+  halt(): void {
+    this.halted = true;
+    window.clearTimeout(this.timer);
+  }
+
+  /** 這局不算，同一個莊家重新發牌 */
+  redeal(): void {
+    this.halted = false;
+    this.table.redeal();
+    save(this.table.snapshot());
+    this.start();
+  }
+
   private step(change: () => void): void {
     this.sound.unlock();
+    if (this.halted) return;
     const before = this.table.game;
     change();
     if (this.table.game !== before) this.react(before);
@@ -123,6 +140,11 @@ export class Controller {
   }
 
   private readonly advance = (): void => {
+    // 有人離開位子就等他回來
+    if (this.stage.scuffle.someoneUp) {
+      this.schedule(PACE.fast);
+      return;
+    }
     const before = this.table.game;
     this.table.advance();
     this.react(before);

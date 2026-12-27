@@ -22,6 +22,13 @@ const RECORDED = [
   'step',
   'land',
   'grab',
+  'punch_hit',
+  'slipper_smack',
+  'glass_smash',
+  'wood_crash',
+  'metal_clang',
+  'body_fall',
+  'table_flip',
 ] as const;
 type Recorded = (typeof RECORDED)[number];
 /** 直接播錄音的，和播多大聲 */
@@ -36,8 +43,20 @@ const PLAIN = {
   land: 0.7,
   grab: 0.9,
 } as const;
-export type Noise = keyof typeof PLAIN | 'draw' | 'ring' | 'boom' | 'door';
+/** 打架和打破東西 */
+const ROUGH = {
+  punch: 'punch_hit',
+  smack: 'slipper_smack',
+  smash: 'glass_smash',
+  crash: 'wood_crash',
+  clang: 'metal_clang',
+  fall: 'body_fall',
+  flip: 'table_flip',
+  crackers: 'crackers',
+} as const satisfies Record<string, Recorded>;
+export type Noise = keyof typeof PLAIN | keyof typeof ROUGH | 'draw' | 'ring' | 'boom' | 'door';
 
+const isRough = (noise: Noise): noise is keyof typeof ROUGH => noise in ROUGH;
 const isPlain = (noise: Noise): noise is keyof typeof PLAIN => noise in PLAIN;
 
 /** 音效：拍牌、倒茶這些用錄好的，提示音用合成的 */
@@ -92,6 +111,7 @@ export class Sound {
   /** 摸家裡東西的小聲音 */
   make(noise: Noise): void {
     if (isPlain(noise)) this.record(noise, PLAIN[noise]);
+    else if (isRough(noise)) this.record(ROUGH[noise], 1);
     else if (noise === 'draw') this.draw();
     else if (noise === 'door') this.record('creak', 0.8);
     else if (noise === 'boom') for (const at of [0.1, 1.7, 3.3]) this.noise(at, 0.7, 180, 0.7);

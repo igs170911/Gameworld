@@ -4,7 +4,16 @@ import { PACE } from './player/performer';
 import { EYE } from './view';
 
 /** 頭的高度，鏡頭繞著這裡轉。地板在 -7.2 */
-const HEAD = { stand: 8.9, crouch: 5, rest: 5.4 } as const;
+const HEAD: Record<Posture, number> = {
+  stand: 8.9,
+  guard: 8.9,
+  crouch: 5,
+  rest: 5.4,
+  cower: 5,
+  down: 3,
+};
+/** 翻滾、衝刺每秒多快 */
+const DASH = 19;
 /** 站起來會往後退到椅子後面 */
 const BEHIND_CHAIR = 13.5;
 const BODY = 1.6;
@@ -73,6 +82,22 @@ export function keepClear(spot: Spot): Spot {
   };
 }
 
+/** 往後倒的時候，頭會落在多後面 */
+const LYING = 9;
+
+/** 往後躺下去，頭會撞牆、撞櫃子的話，人要往前挪到哪 */
+export function roomToFall({ x, z }: Spot, heading: number): Spot {
+  const head = { x: x - Math.sin(heading) * LYING, z: z - Math.cos(heading) * LYING };
+  const clear = keepClear(head);
+  return { x: x + clear.x - head.x, z: z + clear.z - head.z };
+}
+
+/** 往目標滑過去；dt 秒走剩下的一部分 */
+export function glide(at: Spot, goal: Spot, dt: number): Spot {
+  const ease = 1 - Math.exp(-dt * 4);
+  return { x: at.x + (goal.x - at.x) * ease, z: at.z + (goal.z - at.z) * ease };
+}
+
 /** 玩家的身體：坐著、站著走、坐沙發 */
 export class Walker {
   at: Spot = { x: EYE[0], z: EYE[2] };
@@ -84,6 +109,7 @@ export class Walker {
   /** 身體面向哪裡，0 是背對牌桌那面牆的反方向（+z） */
   heading = Math.PI;
   private goal: Spot | null = null;
+  private dashing = 0;
 
   sit(): void {
     this.at = { x: EYE[0], z: EYE[2] };
@@ -100,6 +126,12 @@ export class Walker {
   /** 站、蹲，頭的高度跟著變 */
   pose(posture: Posture): void {
     this.head = HEAD[posture];
+  }
+
+  /** 往面對的方向衝一段，翻滾時用 */
+  dash(seconds: number): void {
+    this.dashing = seconds;
+    this.goal = null;
   }
 
   /** 轉身面對某個點 */
@@ -130,7 +162,10 @@ export class Walker {
     const { x, z } = this.at;
     const upright = pushing > JOG ? 'run' : 'walk';
     this.gait = this.crouched ? 'sneak' : upright;
-    if (pushing > 0.05) {
+    if (this.dashing > 0) {
+      this.dashing -= dt;
+      this.move(Math.sin(this.heading) * DASH * dt, Math.cos(this.heading) * DASH * dt);
+    } else if (pushing > 0.05) {
       this.goal = null;
       const pace = (PACE[this.gait] * dt) / pushing;
       this.move(

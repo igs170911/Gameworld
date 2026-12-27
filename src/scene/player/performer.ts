@@ -1,13 +1,40 @@
 export type Gait = 'walk' | 'run' | 'sneak';
-export type Posture = 'stand' | 'crouch' | 'rest';
+export type Posture = 'stand' | 'crouch' | 'rest' | 'guard' | 'cower' | 'down';
 /** 做一次就停的動作 */
-export type Gesture = 'jump' | 'pick' | 'throw' | 'reach' | 'drink' | 'stretch' | 'dance' | 'wave';
+export type Gesture =
+  | 'jump'
+  | 'pick'
+  | 'throw'
+  | 'reach'
+  | 'drink'
+  | 'stretch'
+  | 'dance'
+  | 'wave'
+  | 'punch'
+  | 'hook'
+  | 'kick'
+  | 'roll'
+  | 'flinch'
+  | 'getUp'
+  | 'standUp'
+  | 'sitDown';
 
 /** 錄的時候每秒走多遠；播快一點或慢一點，腳才不會在地上滑 */
 const RECORDED: Record<Gait, number> = { walk: 10.7, run: 27.2, sneak: 7.9 };
 export const PACE: Record<Gait, number> = { walk: 9, run: 17, sneak: 5.5 };
 /** 這些動作可以邊走邊做，其他的要站好 */
-const ON_THE_MOVE: ReadonlySet<Gesture> = new Set(['jump']);
+const ON_THE_MOVE: ReadonlySet<Gesture> = new Set(['jump', 'roll']);
+/** 站著不走的時候播什麼；倒地只播一次，停在最後一格 */
+const HOLDS: Record<Posture, string> = {
+  stand: 'idle',
+  crouch: 'crouch',
+  rest: 'sit',
+  guard: 'guard',
+  cower: 'cower',
+  down: 'fall',
+};
+/** 這些姿勢不會動 */
+const FIXED: ReadonlySet<Posture> = new Set(['rest', 'cower', 'down']);
 const STILL = 0.6;
 
 export interface Cue {
@@ -29,7 +56,16 @@ export class Performer {
 
   /** 正在做要站好的動作，不能走 */
   get planted(): boolean {
-    return this.gesture !== null && !ON_THE_MOVE.has(this.gesture.name);
+    return this.down || (this.gesture !== null && !ON_THE_MOVE.has(this.gesture.name));
+  }
+
+  get down(): boolean {
+    return this.posture === 'down';
+  }
+
+  /** 正在做哪個動作 */
+  get doing(): Gesture | null {
+    return this.gesture?.name ?? null;
   }
 
   get busy(): boolean {
@@ -45,8 +81,9 @@ export class Performer {
   /** speed 是現在實際移動多快 */
   cue(speed: number, gait: Gait): Cue {
     if (this.gesture) return { clip: this.gesture.name, rate: 1, once: true };
-    if (this.posture === 'rest') return { clip: 'sit', rate: 1, once: false };
-    if (speed > STILL) return { clip: gait, rate: speed / RECORDED[gait], once: false };
-    return { clip: this.posture === 'crouch' ? 'crouch' : 'idle', rate: 1, once: false };
+    const { posture } = this;
+    if (speed > STILL && !FIXED.has(posture))
+      return { clip: gait, rate: speed / RECORDED[gait], once: false };
+    return { clip: HOLDS[posture], rate: 1, once: posture === 'down' };
   }
 }

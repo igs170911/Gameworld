@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import type { Box } from '../packed';
 import { indices, open, positions, undiff, weave } from '../packed';
-import modelUrl from '../assets/player.bin?inline';
-import skinUrl from '../assets/player.webp';
 
 /** 模型檔裡每個動作的資料放在哪；格式由 render/pack_player.py 產生 */
 interface ClipEntry {
@@ -19,7 +17,7 @@ interface Head {
   readonly mesh: Box & Record<'index' | 'p' | 'n' | 'u' | 'j' | 'w' | 'i', number>;
   readonly clips: Readonly<Record<string, ClipEntry>>;
 }
-export interface PlayerModel {
+export interface FigureModel {
   readonly body: THREE.SkinnedMesh;
   readonly clips: ReadonlyMap<string, THREE.AnimationClip>;
 }
@@ -90,22 +88,44 @@ function toGeometry({ mesh }: Head, body: ArrayBuffer): THREE.BufferGeometry {
   return geometry;
 }
 
-/** 玩家的角色：模型、骨架和真人錄下來的動作。站起來才需要，所以另外一包 */
-export async function loadPlayer(): Promise<PlayerModel> {
+/** 模型檔和貼圖的網址 */
+export interface FigureFiles {
+  readonly model: string;
+  readonly skin: string;
+}
+type Clips = ReadonlyMap<string, THREE.AnimationClip>;
+
+/** 別人的動作套到這副身體：關節轉的角度一樣，腰的高度照腿長縮放 */
+function borrow(clips: Clips, { joints }: Head): Clips {
+  const own = joints[0]?.at[1] ?? 0;
+  const fitted = [...clips].map(([name, clip]) => {
+    const copy = clip.clone();
+    const hips = copy.tracks.find((track) => track.name === 'hips.position');
+    const lender = clips.get('idle')?.tracks.find((track) => track.name === 'hips.position');
+    const ratio = own / (lender?.values[1] ?? own);
+    if (hips) hips.values = hips.values.map((n) => n * ratio);
+    return [name, copy] as const;
+  });
+  return new Map(fitted);
+}
+
+/** 一個人：模型、骨架和真人錄下來的動作。站起來才需要；moves 是跟別人借動作 */
+export async function loadFigure(files: FigureFiles, moves?: Clips): Promise<FigureModel> {
   const [file, map] = await Promise.all([
-    open(modelUrl),
-    new THREE.TextureLoader().loadAsync(skinUrl),
+    open(files.model),
+    new THREE.TextureLoader().loadAsync(files.skin),
   ]);
   // 檔案跟程式一起打包，格式一定對得上
   const head = file.head as Head;
   const data = file.body;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.flipY = true;
   map.anisotropy = 4;
   const bones = toBones(head);
   const material = new THREE.MeshLambertMaterial({
     map,
     side: THREE.DoubleSide,
+    // 髮尾和鏡片是鏤空的
+    alphaTest: 0.5,
     // 房間的反射光：背光的那面才不會一片黑
     emissive: '#a08468',
     emissiveMap: map,
@@ -119,5 +139,5 @@ export async function loadPlayer(): Promise<PlayerModel> {
   const clips = Object.entries(head.clips).map(([name, entry]) => {
     return [name, toClip(name, entry, head, data)] as const;
   });
-  return { body, clips: new Map(clips) };
+  return { body, clips: moves ? borrow(moves, head) : new Map(clips) };
 }

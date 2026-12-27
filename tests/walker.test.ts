@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { keepClear, Walker } from '../src/scene/walker';
+import { glide, keepClear, roomToFall, Walker } from '../src/scene/walker';
 
 const FRAME = 1 / 60;
 
@@ -115,5 +115,24 @@ describe('在客廳走動', () => {
       const { x, z } = keepClear(spot);
       expect(Math.hypot(x - spot.x, z - spot.z)).toBeGreaterThan(0.5);
     }
+  });
+
+  it('往後倒不會撞牆：旁邊有空位就原地倒，背後是牆就往前挪', () => {
+    expect(roomToFall({ x: 4, z: 9 }, Math.PI)).toEqual({ x: 4, z: 9 });
+    const moved = roomToFall({ x: 4, z: 19 }, Math.PI);
+    expect(moved.z).toBeLessThan(13);
+    const half = glide({ x: 0, z: 0 }, { x: 10, z: 0 }, 0.2);
+    expect(half.x).toBeGreaterThan(3);
+    expect(half.x).toBeLessThan(10);
+  });
+
+  it('翻滾會往前衝一段', () => {
+    const walker = new Walker();
+    walker.stand();
+    const { x, z } = walker.at;
+    walker.turnTo({ x, z: 30 });
+    walker.dash(0.3);
+    for (let i = 0; i < 30; i++) walker.step(0, 0, 0, 1 / 30);
+    expect(Math.hypot(walker.at.x - x, walker.at.z - z)).toBeGreaterThan(3);
   });
 });

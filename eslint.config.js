@@ -80,6 +80,7 @@ export default defineConfig(
     },
   },
   forbid(['src/rules/**'], ['ai', 'app', 'scene', 'art', 'ui'], ['three']),
+  forbid(['src/street/**'], ['ai', 'app', 'scene', 'art', 'ui', 'rules'], ['three']),
   forbid(['src/ai/**'], ['app', 'scene', 'art', 'ui'], ['three']),
   forbid(['src/art/**'], ['ai', 'app', 'scene', 'ui'], ['three']),
   forbid(['src/ui/**'], ['ai', 'app', 'scene'], ['three']),

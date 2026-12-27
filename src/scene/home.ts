@@ -3,10 +3,13 @@ import type { Look } from './baked';
 import { bakedMaterial } from './baked';
 import type { Atlas, Part } from './bundle';
 import { unpack } from './bundle';
+import type { Seat } from '../rules/types';
+import type { Who } from './cast';
 import { Actor } from './cast';
 import { hangOutlook } from './outlook';
 import type { MapName, PictureName, Place } from './places';
 import { fetchMap } from './places';
+import { split } from './props/pieces';
 
 type Pictures = Readonly<Record<PictureName, THREE.Texture>>;
 
@@ -15,8 +18,7 @@ const CAST = {
   uncle: { seat: 1, facing: -0.73 },
   grandma: { seat: 2, facing: 0 },
   cousin: { seat: 3, facing: 0.48 },
-} as const;
-type Who = keyof typeof CAST;
+} as const satisfies Record<Who, { seat: Seat; facing: number }>;
 const isWho = (name: string): name is Who => name in CAST;
 
 async function loadPictures(place: Place): Promise<Pictures> {
@@ -55,11 +57,35 @@ function personUniforms(part: Part, actor: Actor): Record<string, THREE.IUniform
   };
 }
 
+/** 做在同一個模型裡、但要能分開拿的東西；數字是離多近算同一件，抱枕疊著所以是負的 */
+const SETS: ReadonlyMap<string, number> = new Map([
+  ['stools', 0.35],
+  ['vases', 0.35],
+  ['candles', 0.35],
+  ['offering', 0.35],
+  ['frames', 0.03],
+  ['pillow', -0.6],
+]);
+
+/** 拆開以後照順序編號：vases1、vases2 */
+function separate(part: Part): Part[] {
+  const near = SETS.get(part.name);
+  if (near === undefined) return [part];
+  return split(part.geometry, near).map((geometry, i) => {
+    return { ...part, geometry, name: `${part.name}${i + 1}` };
+  });
+}
+
 /** 零件的中心；人不移動，留在原點 */
 function middleOf({ name, geometry }: Part): THREE.Vector3 {
   const middle = new THREE.Vector3();
   geometry.computeBoundingBox();
   return isWho(name) ? middle : (geometry.boundingBox?.getCenter(middle) ?? middle);
+}
+
+/** 藏起來的東西不算；零件藏起來，裝在上面的也算藏起來 */
+function isShown(object: THREE.Object3D): boolean {
+  return object.visible && (object.parent === null || isShown(object.parent));
 }
 
 interface Skin {
@@ -82,7 +108,8 @@ export class Home {
     // 扇葉要繞著馬達轉，不是繞著三片葉子的中間轉
     const cage = parts.find(({ name }) => name === 'cage');
     const axle = cage && middleOf(cage);
-    for (const part of parts) this.add(part, part.name === 'blades' ? axle : middleOf(part));
+    for (const part of parts.flatMap(separate))
+      this.add(part, part.name === 'blades' ? axle : middleOf(part));
     hangOutlook(this.thing('alley'), pictures.market, Math.PI);
     hangOutlook(this.thing('outside'), pictures.night, 0);
   }
@@ -109,7 +136,8 @@ export class Home {
 
   /** 眼睛的光線打到什麼；回傳零件名字和打到的點 */
   hit(ray: THREE.Raycaster): THREE.Intersection | null {
-    return ray.intersectObject(this.group, true)[0] ?? null;
+    const seen = ray.intersectObject(this.group, true);
+    return seen.find(({ object }) => isShown(object)) ?? null;
   }
 
   update(time: number, dt: number): void {
@@ -147,6 +175,7 @@ export class Home {
       return;
     }
     this.group.add(mesh);
+    if (isWho(name)) this.actors.find((actor) => actor.name === name)?.bodies.push(mesh);
     if (!veil && atlas !== 'wig') this.things.set(name, mesh);
   }
 

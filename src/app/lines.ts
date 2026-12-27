@@ -31,7 +31,16 @@ export type Topic =
   | 'caught'
   | 'robbed'
   | 'hit'
-  | 'show';
+  | 'show'
+  | 'hurt'
+  | 'fight'
+  | 'mugged'
+  | 'floored'
+  | 'revived'
+  | 'smash'
+  | 'bust'
+  | 'flip'
+  | 'bang';
 
 type Lines = Readonly<Record<Topic, readonly string[]>>;
 

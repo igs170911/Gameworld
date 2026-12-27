@@ -8,6 +8,9 @@ const BLINK_TIME = 0.2;
 const MOOD_TIME = 3;
 const TURN_LIMIT = 1.05;
 
+/** 模型檔裡三個家人的名字 */
+export type Who = 'uncle' | 'grandma' | 'cousin';
+
 export interface Spot3 {
   readonly x: number;
   readonly y: number;
@@ -31,19 +34,24 @@ export class Actor {
   readonly shapes = SHAPES.map(() => 0);
   /** 轉頭：左右、上下（弧度） */
   readonly turn = { x: 0, y: 0 };
+  /** 坐著時的模型；站起來就先藏起來 */
+  readonly bodies: { visible: boolean }[] = [];
+  /** 頭現在在哪；坐著的時候就是脖子的位置 */
+  whereabouts: Spot3;
   private mood: Mood = 'calm';
   private moodLeft = 0;
   private talkLeft = 0;
   private target: Spot3 | null = null;
 
   constructor(
-    /** 模型檔裡的名字 */
-    readonly name: string,
+    readonly name: Who,
     readonly seat: Seat,
     /** 臉朝向的角度，和脖子的位置 */
     readonly facing: number,
     readonly neck: Spot3,
-  ) {}
+  ) {
+    this.whereabouts = neck;
+  }
 
   feel(mood: Mood, seconds = MOOD_TIME): void {
     this.mood = mood;

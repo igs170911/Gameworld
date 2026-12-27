@@ -553,11 +553,18 @@ label span {
   right: 14px;
   bottom: 24px;
   display: none;
+  grid-template-columns: repeat(3, 58px);
   gap: 8px;
 }
 
 .roaming #moves:not([hidden]) {
-  display: flex;
+  display: grid;
+}
+
+/* 手上沒東西時留著空位，其他按鈕才不會跑掉 */
+#moves [hidden] {
+  display: block;
+  visibility: hidden;
 }
 
 #moves button {
@@ -570,15 +577,61 @@ label span {
 #poke {
   position: fixed;
   right: 14px;
-  bottom: 94px;
+  bottom: 158px;
   min-height: 60px;
+  font-size: 20px;
+}
+
+#street {
+  position: fixed;
+  top: 64px;
+  right: 14px;
+  display: none;
+  color: var(--gold);
+  font-size: 22px;
+  line-height: 1.15;
+  letter-spacing: 2px;
+  text-align: end;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 90%);
+  pointer-events: none;
+}
+
+.roaming #street:not([hidden]) {
+  display: grid;
+}
+
+#hearts {
+  color: #ff7a68;
+}
+
+#verdict {
+  position: fixed;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: rgb(30 6 4 / 58%);
+  color: var(--paper);
+  text-align: center;
+}
+
+#verdict[hidden] {
+  display: none;
+}
+
+#verdict-title {
+  font-size: clamp(48px, 15vw, 96px);
+  line-height: 1.1;
+}
+
+#verdict-detail {
   font-size: 20px;
 }
 
 #note {
   position: fixed;
   z-index: 3;
-  top: 68px;
+  top: 120px;
   left: 50%;
   max-width: 88vw;
   padding: 6px 18px;

@@ -2,8 +2,10 @@ import type { Gesture } from '../scene/player/performer';
 import type { Stage } from '../scene/stage';
 import { find } from '../ui/dom';
 import type { Sound } from '../ui/sound';
-import { closeTalk, showTalk } from '../ui/talkMenu';
+import { choice, closeTalk, showTalk } from '../ui/talkMenu';
+import type { Brawl } from './brawl';
 import type { Deeds } from './deeds';
+import type { Pranks } from './pranks';
 import type { Roam } from './roam';
 
 const SHOWS: readonly { readonly label: string; readonly gesture: Gesture }[] = [
@@ -19,45 +21,85 @@ interface World {
   readonly sound: Sound;
   readonly roam: Roam;
   readonly deeds: Deeds;
+  readonly brawl: Brawl;
+  readonly pranks: Pranks;
 }
 
-/** 走動時右下角的動作按鈕；電腦用空白鍵跳、C 蹲下、F 丟 */
-export function wireMoves({ stage, sound, roam, deeds }: World): void {
-  const crouch = find('crouch');
-  const jump = (): void => {
-    if (!stage.me.perform('jump')) return;
-    window.setTimeout(() => {
-      sound.make('land');
-    }, AIRBORNE);
+/** 「動作」按下去的選單 */
+function openMenu({ deeds, brawl, pranks }: World): void {
+  if (!find('talk').hidden) {
+    closeTalk();
+    return;
+  }
+  const shows = SHOWS.map(({ label, gesture }) => {
+    return choice(label, () => {
+      deeds.perform(gesture);
+    });
+  });
+  const wild = [
+    choice('放鞭炮', () => {
+      pranks.crackers();
+    }),
+    choice('掀桌', () => {
+      pranks.flip();
+    }),
+    choice('投降', () => {
+      brawl.surrender();
+    }),
+  ];
+  showTalk('做動作', [...shows, ...wild], { close: closeTalk });
+}
+
+/** 站著是跳，蹲著是翻滾 */
+function jump({ stage, sound }: World): void {
+  if (stage.me.posture === 'crouch') {
+    stage.me.perform('roll');
+    return;
+  }
+  if (!stage.me.perform('jump')) return;
+  window.setTimeout(() => {
+    sound.make('land');
+  }, AIRBORNE);
+}
+
+function duck({ stage: { me } }: World): void {
+  me.pose(me.posture === 'crouch' ? 'stand' : 'crouch');
+}
+
+/** 按鈕的 id → 做什麼 */
+const ACTS: Readonly<Record<string, (world: World) => void>> = {
+  jump,
+  crouch: duck,
+  act: openMenu,
+  throw: ({ brawl }) => {
+    brawl.toss();
+  },
+  drop: ({ stage }) => {
+    stage.scuffle.drop();
+  },
+  hit: ({ brawl }) => {
+    brawl.attack();
+  },
+};
+const KEYS: Readonly<Record<string, string>> = {
+  ' ': 'jump',
+  c: 'crouch',
+  f: 'throw',
+  g: 'drop',
+  e: 'hit',
+};
+
+/** 走動時右下角的動作按鈕；電腦用空白鍵跳、C 蹲下、F 丟、G 放下、E 打 */
+export function wireMoves(world: World): void {
+  const run = (id: string): void => {
+    if (!world.brawl.busy) ACTS[id]?.(world);
   };
-  const duck = (): void => {
-    const down = stage.me.posture === 'crouch';
-    stage.me.pose(down ? 'stand' : 'crouch');
-  };
-  const toss = (): void => {
-    deeds.toss();
-  };
-  const menu = (): void => {
-    if (!find('talk').hidden) {
-      closeTalk();
-      return;
-    }
-    const choices = SHOWS.map(({ label, gesture }) => ({
-      label,
-      choose: () => {
-        closeTalk();
-        deeds.perform(gesture);
-      },
-    }));
-    showTalk('做動作', choices, { close: closeTalk });
-  };
-  find('jump').addEventListener('click', jump);
-  crouch.addEventListener('click', duck);
-  find('throw').addEventListener('click', toss);
-  find('act').addEventListener('click', menu);
-  const keys: Readonly<Record<string, () => void>> = { ' ': jump, c: duck, f: toss };
-  window.addEventListener('keydown', (event) => {
-    if (!roam.walking || event.repeat || event.target instanceof HTMLButtonElement) return;
-    keys[event.key]?.();
+  for (const id of Object.keys(ACTS))
+    find(id).addEventListener('click', () => {
+      run(id);
+    });
+  window.addEventListener('keydown', ({ key, repeat, target }) => {
+    if (!world.roam.walking || repeat || target instanceof HTMLButtonElement) return;
+    run(KEYS[key] ?? '');
   });
 }

@@ -31,3 +31,12 @@ export function showTalk(
 export function closeTalk(): void {
   find('talk').hidden = true;
 }
+
+/** 選了就收起選單，再做事 */
+export const choice = (label: string, act: () => void): TalkChoice => ({
+  label,
+  choose: () => {
+    closeTalk();
+    act();
+  },
+});
