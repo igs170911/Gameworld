@@ -37,7 +37,10 @@ export interface Whereabouts {
 /** 伸懶腰的第幾秒手舉最高 */
 const HIGHEST = 1.1;
 /** 兩手舉高扛東西時，這些關節不聽走路的動作 */
-const ARMS = ['clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR'] as const;
+const ARMS = ['clav', 'armtw', 'arm', 'fore', 'foretw', 'hand'].flatMap((name) => [
+  `${name}L`,
+  `${name}R`,
+]);
 
 /** 一個站得起來的人：你和三個家人都用這個。位置由外面給，動作由 Performer 決定 */
 export class Figure {
