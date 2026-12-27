@@ -16,8 +16,10 @@ varying vec2 vPicture;
 varying vec3 vFinish;
 varying vec3 vFacing;
 varying vec3 vWorld;
+varying vec3 vBody;
 void main() {
   vPicture = uv;
+  vBody = position;
   vFinish = color.rgb;
   vFacing = mat3(modelMatrix) * normal;
   vec4 world = modelMatrix * vec4(position, 1.0);
@@ -25,12 +27,30 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
+/** 放了很多年：烤漆曬到褪色、低的地方和邊邊生鏽、輪子旁邊都是泥 */
+const WEATHERED = `
+  float broad = noise(vBody * 0.55 + 7.0);
+  float fine = noise(vBody * 2.3) * 0.6 + noise(vBody * 6.1) * 0.4;
+  float low = 1.0 - smoothstep(1.0, 6.5, vBody.y);
+  float grey = dot(color.rgb, vec3(0.3, 0.6, 0.1));
+  color.rgb = mix(color.rgb, vec3(grey) * vec3(1.06, 1.02, 0.94) + 0.075, worn * (0.35 + 0.5 * broad));
+  float rust = smoothstep(0.5, 0.6, fine * 0.72 + broad * 0.22 + low * 0.16) * worn;
+  vec3 iron = mix(vec3(0.2, 0.068, 0.024), vec3(0.46, 0.19, 0.065), noise(vBody * 9.0));
+  color.rgb = mix(color.rgb, iron, rust * 0.88);
+  float mud = worn * smoothstep(0.35, 0.85, low * 0.9 + (fine - 0.5) * 0.7);
+  color.rgb = mix(color.rgb, vec3(0.2, 0.165, 0.12), mud * 0.7);
+  float dust = worn * smoothstep(0.35, 0.95, normalize(vFacing).y) * (0.25 + 0.35 * broad);
+  color.rgb = mix(color.rgb, vec3(0.34, 0.31, 0.26), dust * 0.6);
+  gloss *= 1.0 - worn * 0.8;`;
+
 const fragmentShader = `
 #include <common>
 varying vec2 vPicture;
 varying vec3 vFinish;
 varying vec3 vFacing;
 varying vec3 vWorld;
+varying vec3 vBody;
+uniform float worn;
 uniform sampler2D picture;
 uniform sampler2D sky;
 uniform vec3 haze;
@@ -41,6 +61,20 @@ uniform vec3 sunlight;
 uniform vec3 skylight;
 uniform vec3 bounce;
 ${DUSK_UNIFORMS}
+float speck(vec3 cell) {
+  return fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}
+float noise(vec3 at) {
+  vec3 cell = floor(at);
+  vec3 part = fract(at);
+  part *= part * (3.0 - 2.0 * part);
+  vec2 step = vec2(0.0, 1.0);
+  vec4 near = vec4(speck(cell), speck(cell + step.yxx), speck(cell + step.xyx), speck(cell + step.yyx));
+  vec4 far = vec4(speck(cell + step.xxy), speck(cell + step.yxy), speck(cell + step.xyy), speck(cell + step.yyy));
+  vec4 deep = mix(near, far, part.z);
+  vec2 high = mix(deep.xy, deep.zw, part.y);
+  return mix(high.x, high.y, part.x);
+}
 void main() {
 #ifdef PICTURE
   vec4 color = texture2D(picture, vPicture);
@@ -54,6 +88,9 @@ void main() {
   float hidden = 1.0;
   float gloss = 0.25;
 #endif
+  if (worn > 0.0) {
+    ${WEATHERED}
+  }
   vec3 facing = normalize(gl_FrontFacing ? vFacing : -vFacing);
   vec3 toEye = normalize(cameraPosition - vWorld);
   float lit = max(dot(facing, toSun), 0.0) * shade * smoothstep(0.1, 0.6, hidden);
@@ -75,11 +112,17 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+export interface Coat {
+  readonly tint?: string;
+  /** 多舊：0 是新的，1 是放到生鏽 */
+  readonly worn?: number;
+}
+
 /** 街上會動的東西：光跟街景同一套，換地方就換 shade */
 export function paint(
   weather: Weather,
   picture: THREE.Texture | null = null,
-  tint = '#ffffff',
+  { tint = '#ffffff', worn = 0 }: Coat = {},
 ): THREE.ShaderMaterial {
   const { haze, sky, dusk, lamps, beamAt, beamTo } = weather;
   return new THREE.ShaderMaterial({
@@ -97,6 +140,7 @@ export function paint(
       beamTo,
       picture: { value: picture },
       tint: { value: new THREE.Color(tint) },
+      worn: { value: worn },
       shade: { value: 1 },
       toSun: { value: SUN },
       sunlight: { value: LIGHT.sun },

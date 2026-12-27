@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LAMPS } from './lamps';
+import { BULBS, LANTERNS } from './lamps';
 import type { Weather } from './surface';
 import type { Vehicle } from './vehicle';
 
@@ -31,16 +31,15 @@ void main() {
 const STREET = [1, 0.62, 0.28] as const;
 const FRONT = [0.95, 0.92, 0.8] as const;
 const BACK = [0.9, 0.05, 0.03] as const;
+const PAPER = [0.8, 0.12, 0.05] as const;
 /** 一台車四顆燈，最多幾台一起亮 */
 const CARS = 12;
+const ROOM = BULBS.length + LANTERNS.length + CARS * 4;
 
 /** 雨裡的燈有一圈光暈：路燈，和開著的車的頭燈、尾燈 */
 export class Glow {
   readonly mesh: THREE.InstancedMesh;
-  private readonly shine = new THREE.InstancedBufferAttribute(
-    new Float32Array((LAMPS.length + CARS * 4) * 3),
-    3,
-  );
+  private readonly shine = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 3), 3);
   private count = 0;
 
   constructor(private readonly weather: Weather) {
@@ -53,14 +52,15 @@ export class Glow {
     });
     const geometry = new THREE.PlaneGeometry();
     geometry.setAttribute('shine', this.shine);
-    this.mesh = new THREE.InstancedMesh(geometry, material, LAMPS.length + CARS * 4);
+    this.mesh = new THREE.InstancedMesh(geometry, material, ROOM);
     this.mesh.frustumCulled = false;
   }
 
   /** 開著的車才亮燈；離你最近的那台會照亮路面 */
   update(vehicles: readonly Vehicle[]): void {
     this.count = 0;
-    for (const lamp of LAMPS) this.put(lamp, 46, STREET);
+    for (const bulb of BULBS) this.put(bulb, 46, STREET);
+    for (const lantern of LANTERNS) this.put(lantern, 15, PAPER);
     const mine = ({ ridden }: Vehicle): number => Number(ridden);
     const running = vehicles
       .filter((vehicle) => vehicle.running)

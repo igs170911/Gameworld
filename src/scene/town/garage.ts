@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Fighter } from '../fists';
 import { openModel } from '../people/open';
 import type { Spot } from '../terrain';
+import type { Coat } from './paint';
 import { paint } from './paint';
 import type { RideKind } from './rides';
 import { PARKED } from './rides';
@@ -114,16 +115,16 @@ export class Garage {
         this.models.set(kind, await fetchModel(kind));
       }),
     );
-    for (const { kind, ahead, aside, turn, tint } of PARKED) {
+    for (const { kind, ahead, aside, turn, ...coat } of PARKED) {
       const { x, z, along } = besideRoad(ahead, aside);
-      this.build(kind, tint).park({ x, z, heading: along + turn });
+      this.build(kind, coat).park({ x, z, heading: along + turn });
     }
   }
 
-  build(kind: RideKind, tint: string): Vehicle {
+  build(kind: RideKind, coat: Coat): Vehicle {
     const model = this.models.get(kind);
     if (!model) throw new Error(`${kind} 還沒載好`);
-    const material = paint(this.world.weather, model.picture, tint);
+    const material = paint(this.world.weather, model.picture, coat);
     const mesh = new THREE.Mesh(model.geometry, material);
     mesh.castShadow = true;
     const body = new THREE.Group();

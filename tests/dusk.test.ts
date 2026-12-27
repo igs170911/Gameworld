@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { offersFor } from '../src/app/offers';
 import { apartFrom } from '../src/scene/collide';
-import { LAMPS, nearestLamp } from '../src/scene/town/lamps';
+import { BULBS, LAMPS, LANTERNS, nearestLamp } from '../src/scene/town/lamps';
 import { FLOOR } from '../src/scene/town/ground';
-import { alongRoad } from '../src/scene/town/road';
+import { alongRoad, besideRoad } from '../src/scene/town/road';
+import { atShrine, SHRINE, shrineTarget } from '../src/scene/town/shrine';
 import { Vehicle } from '../src/scene/town/vehicle';
+import { thingOf } from '../src/scene/things';
 
 const build = (kind: 'scooter' | 'sedan'): Vehicle => {
   const vehicle = new Vehicle(`${kind}1`, kind, new THREE.Object3D());
@@ -15,7 +17,7 @@ const build = (kind: 'scooter' | 'sedan'): Vehicle => {
 
 describe('下雨的傍晚', () => {
   it('路燈都在路旁邊，比人高', () => {
-    for (const lamp of LAMPS) {
+    for (const lamp of BULBS) {
       expect(Math.abs(alongRoad(lamp).aside)).toBeLessThan(9);
       expect(lamp.y - FLOOR).toBeGreaterThan(25);
     }
@@ -43,6 +45,29 @@ describe('下雨的傍晚', () => {
     scooter.occupy(false);
     scooter.speed = 5;
     expect(scooter.running).toBe(true);
+  });
+});
+
+describe('路邊的小土地公廟', () => {
+  const inFront = besideRoad(72.25, -6.4);
+
+  it('走到供桌前面就能拜，走遠了就不行', () => {
+    expect(atShrine(inFront)).toBe(true);
+    expect(atShrine(besideRoad(60, -6.4))).toBe(false);
+    expect(thingOf(SHRINE)).toBe('altar');
+  });
+
+  it('從供桌前面看過去點得到廟', () => {
+    const { x, z } = shrineTarget().position;
+    const toward = new THREE.Vector3(x - inFront.x, 0, z - inFront.z).normalize();
+    const ray = new THREE.Raycaster(new THREE.Vector3(inFront.x, FLOOR + 14, inFront.z), toward);
+    expect(ray.intersectObject(shrineTarget()).length).toBeGreaterThan(0);
+  });
+
+  it('兩顆燈籠掛在廟的兩邊', () => {
+    const [left, right] = LANTERNS.map((lantern) => alongRoad(lantern).ahead);
+    expect(left).toBeLessThan(72.25);
+    expect(right).toBeGreaterThan(72.25);
   });
 });
 

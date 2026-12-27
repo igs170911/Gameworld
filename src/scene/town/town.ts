@@ -14,6 +14,7 @@ import { FLOOR, OUTLOOK, SOLIDS, STREET_GROUND } from './ground';
 import { meet, strollers } from './passersby';
 import { loadPictures } from './pictures';
 import { Roadside } from './roadside';
+import { atShrine, SHRINE, shrineTarget } from './shrine';
 import { openSky } from './sky';
 import { layStreet } from './street';
 import type { Stroller } from './stroller';
@@ -52,7 +53,7 @@ interface Seen {
 /** 眼睛先看到什麼：牆、路、門口、人、車、雜物 */
 function eyes({ street, folk, garage, roadside }: Seen): Outdoors['hit'] {
   const gate = street.children.find(({ name }) => name === GATE);
-  const fixed = [...stands(), ...(gate ? [gate] : [])];
+  const fixed = [...stands(), shrineTarget(), ...(gate ? [gate] : [])];
   return (ray) => {
     const moving = [...folk, ...garage.vehicles].map(({ target }) => target);
     return ray.intersectObjects([...fixed, ...moving, ...roadside.loose()], false)[0] ?? null;
@@ -110,7 +111,7 @@ export async function openTown(me: Presence): Promise<Outdoors> {
       evening.set(rainy);
     },
     draw: (...frame) => evening.draw(...frame),
-    beside: (at) => garage.nearest(at, BESIDE)?.name ?? null,
+    beside: (at) => garage.nearest(at, BESIDE)?.name ?? (atShrine(at) ? SHRINE : null),
     touch: (part) => roadside.touch(part),
     ride: (part) => roadside.lend(part),
     update: (time, dt) => {

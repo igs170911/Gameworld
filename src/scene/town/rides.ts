@@ -78,6 +78,8 @@ interface Parking {
   /** 車頭跟路的方向差多少，0 是順著路 */
   readonly turn: number;
   readonly tint: string;
+  /** 多舊：0 到 1，沒寫就是新的 */
+  readonly worn?: number;
 }
 
 /** 路邊停了哪些車 */
@@ -89,8 +91,10 @@ export const PARKED: readonly Parking[] = [
   { kind: 'pickup', ahead: 20, aside: 13, turn: -1.5, tint: '#ffffff' },
   { kind: 'bicycle', ahead: 23.6, aside: 10, turn: -1.4, tint: '#ffffff' },
   { kind: 'sedan', ahead: 60.6, aside: -13, turn: 1.7, tint: '#7d8a94' },
-  { kind: 'scooter', ahead: 231, aside: 6.6, turn: -1.4, tint: '#d9a13a' },
+  // 小廟旁邊那台放很久的老機車
+  { kind: 'scooter', ahead: 68.3, aside: -6.9, turn: -1.05, tint: '#3f7f86', worn: 1 },
+  { kind: 'scooter', ahead: 231, aside: 6.6, turn: -1.4, tint: '#d9a13a', worn: 0.45 },
   { kind: 'scooter', ahead: 245.6, aside: 7.4, turn: -1.6, tint: '#ffffff' },
-  { kind: 'scooter', ahead: 256, aside: -7.6, turn: 1.5, tint: '#6d8f6a' },
+  { kind: 'scooter', ahead: 256, aside: -7.6, turn: 1.5, tint: '#6d8f6a', worn: 0.7 },
   { kind: 'sedan', ahead: 249, aside: 7, turn: 3.1, tint: '#8c2f2a' },
 ];

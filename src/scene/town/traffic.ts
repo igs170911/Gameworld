@@ -38,7 +38,10 @@ export class Traffic {
     garage: Garage,
     private readonly random: () => number,
   ) {
-    const cars = [garage.build('sedan', '#e8e6e0'), garage.build('pickup', '#a9c1d6')];
+    const cars = [
+      garage.build('sedan', { tint: '#e8e6e0' }),
+      garage.build('pickup', { tint: '#a9c1d6' }),
+    ];
     this.trips = cars.map((car, i) => ({
       car,
       ahead: ENDS.from,

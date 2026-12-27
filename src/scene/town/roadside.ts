@@ -17,6 +17,10 @@ const EARSHOT = 600;
 /** 被車撞到有多痛：一下就倒 */
 const RAM = 9;
 
+type Outside = 'scooter' | 'car' | 'bicycle' | 'altar';
+const OUTSIDE: ReadonlySet<string> = new Set<Outside>(['scooter', 'car', 'bicycle', 'altar']);
+const isOutside = (thing: string): thing is Outside => OUTSIDE.has(thing);
+
 interface World {
   readonly me: Presence;
   readonly garage: Garage;
@@ -56,10 +60,10 @@ export class Roadside implements Stock {
     return false;
   }
 
-  /** 按喇叭 */
+  /** 按喇叭、拜土地公 */
   touch(part: string): Touch | null {
     const thing = thingOf(part);
-    return thing === 'scooter' || thing === 'car' || thing === 'bicycle' ? { thing } : null;
+    return thing !== null && isOutside(thing) ? { thing } : null;
   }
 
   /** 借你騎；null 是下車 */

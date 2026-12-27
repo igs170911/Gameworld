@@ -66,6 +66,7 @@ const NAMES: Record<string, Touch['thing']> = {
   door: 'door',
   lamp: 'lamp',
   altar: 'altar',
+  shrine: 'altar',
   burner: 'altar',
   candles1: 'altar',
   candles2: 'altar',
