@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import iris from './assets/eye.webp';
+import type { Fabric } from './fabric';
+import { tailor } from './fabric';
 import { soften } from './flesh';
 
 /** 模型的四個部分：身體、頭、有鏤空的（頭髮和睫毛）、眼珠 */
@@ -11,6 +13,7 @@ export interface Skins {
   readonly body: readonly [string, string];
   readonly head: readonly [string, string];
   readonly opacity: readonly [string];
+  readonly fabric: Fabric;
 }
 
 const loader = new THREE.TextureLoader();
@@ -60,7 +63,9 @@ export async function dress(
       const [color, bumps] = part === 'eye' ? [iris] : skins[part];
       const [map, normalMap] = await Promise.all([picture(color, true), picture(bumps, false)]);
       const look = { map, normalMap, envMap: light, envMapIntensity: FILL };
-      return [part, material(part, look)] as const;
+      const made = material(part, look);
+      if (part === 'body') tailor(made, skins.fabric);
+      return [part, made] as const;
     }),
   );
   const wardrobe = new Map<string, THREE.Material>(materials);

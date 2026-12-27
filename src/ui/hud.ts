@@ -1,4 +1,6 @@
 import { button, find, make } from './dom';
+import type { Balloon } from './spread';
+import { spread } from './spread';
 
 export interface PlayerTag {
   readonly name: string;
@@ -23,6 +25,17 @@ export interface HandButton {
   readonly height: number;
 }
 
+/** 一個人的名牌要放哪裡，單位是像素；behind 是人在鏡頭後面 */
+export interface TagSpot {
+  readonly seat: number;
+  readonly x: number;
+  readonly y: number;
+  readonly behind: boolean;
+}
+
+/** 名牌最高到哪，上面是標題列 */
+const ceiling = (): number => (window.innerHeight < 480 ? 52 : 104);
+
 const title = (tag: PlayerTag): HTMLElement =>
   make('b', { text: tag.name }, tag.dealer ? [make('i', { text: '莊' })] : []);
 
@@ -33,18 +46,37 @@ export function renderTag(seat: number, tag: PlayerTag): void {
   node.replaceChildren(title(tag), make('small', { text: detail }));
 }
 
-export function placeTag(seat: number, x: number, y: number, behind: boolean): void {
+/** 名牌跟著人；回傳它在畫面上的位置 */
+function placeTag({ seat, x, y, behind }: TagSpot): { left: number; top: number } {
   const node = find(`tag-${seat}`);
   const half = node.offsetWidth / 2 + 6;
   const left = Math.min(window.innerWidth - half, Math.max(half, behind ? 0 : x));
   const low = window.innerHeight * 0.6;
-  const top = Math.min(low, Math.max(window.innerHeight < 480 ? 52 : 104, behind ? 0 : y));
+  const top = Math.min(low, Math.max(ceiling(), behind ? 0 : y));
   node.style.transform = `translate(${left}px, ${top}px) translate(-50%, -100%)`;
-  const bubble = find(`say-${seat}`);
-  const reach = bubble.offsetWidth / 2 + 6;
-  const middle = Math.min(window.innerWidth - reach, Math.max(reach, left));
-  // 蓋在名牌上，不要擋住臉
-  bubble.style.transform = `translate(${middle}px, ${top}px) translate(-50%, -100%)`;
+  return { left, top };
+}
+
+export function placeTags(spots: readonly TagSpot[]): void {
+  const talking: { node: HTMLElement; balloon: Balloon }[] = [];
+  for (const spot of spots) {
+    const { left, top } = placeTag(spot);
+    const node = find(`say-${spot.seat}`);
+    if (node.hidden) continue;
+    const { offsetWidth: width, offsetHeight: height } = node;
+    const reach = width / 2 + 6;
+    const x = Math.min(window.innerWidth - reach, Math.max(reach, left));
+    // 蓋在名牌上，不要擋住臉
+    talking.push({ node, balloon: { x, bottom: top, width, height } });
+  }
+  const places = spread(
+    talking.map(({ balloon }) => balloon),
+    ceiling() - 46,
+  );
+  places.forEach(({ x, bottom }, i) => {
+    const node = talking[i]?.node;
+    if (node) node.style.transform = `translate(${x}px, ${bottom}px) translate(-50%, -100%)`;
+  });
 }
 
 const bubbleTimers = new Map<number, number>();

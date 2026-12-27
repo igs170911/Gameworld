@@ -14,7 +14,7 @@ export default defineConfig({
         'src/rules/**',
         'src/ai/**',
         'src/app/{session,table,narration,resultView,storage,chatter,touches,offers,fresh,mischief}.ts',
-        'src/ui/clips.ts',
+        'src/ui/{clips,spread}.ts',
         'src/scene/layout.ts',
         'src/scene/handLayout.ts',
         'src/scene/{view,cast,walker,collide,terrain,nearby,follow,route}.ts',

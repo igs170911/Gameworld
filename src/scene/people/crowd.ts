@@ -17,6 +17,7 @@ import uncleBodyBumps from './assets/uncle_body_n.webp';
 import uncleHair from './assets/uncle_hair.webp';
 import uncleHead from './assets/uncle_head.webp';
 import uncleHeadBumps from './assets/uncle_head_n.webp';
+import { COTTON, KNITWEAR } from './fabric';
 import type { Files } from './model';
 
 /** 三個家人 */
@@ -27,6 +28,7 @@ export const CROWD: Readonly<Record<Who, Files>> = {
       body: [uncleBody, uncleBodyBumps],
       head: [uncleHead, uncleHeadBumps],
       opacity: [uncleHair],
+      fabric: KNITWEAR,
     },
     manner: 'm',
     scale: 0.93,
@@ -37,6 +39,7 @@ export const CROWD: Readonly<Record<Who, Files>> = {
       body: [grandmaBody, grandmaBodyBumps],
       head: [grandmaHead, grandmaHeadBumps],
       opacity: [grandmaHair],
+      fabric: COTTON,
     },
     manner: 'f',
     scale: 0.88,
@@ -47,6 +50,7 @@ export const CROWD: Readonly<Record<Who, Files>> = {
       body: [cousinBody, cousinBodyBumps],
       head: [cousinHead, cousinHeadBumps],
       opacity: [cousinHair],
+      fabric: COTTON,
     },
     manner: 'f',
     scale: 0.92,

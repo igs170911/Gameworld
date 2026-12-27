@@ -3,7 +3,7 @@ import { layoutHand } from '../scene/handLayout';
 import type { CardTable } from '../scene/cardTable';
 import type { Stage } from '../scene/stage';
 import { find } from '../ui/dom';
-import { placeTag, renderBar, renderHand, renderTag } from '../ui/hud';
+import { placeTags, renderBar, renderHand, renderTag } from '../ui/hud';
 import { showResult } from '../ui/sheets';
 import type { Sound } from '../ui/sound';
 import { remarkOnScores, remarksOn, whileWaiting } from './chatter';
@@ -76,10 +76,11 @@ export class Controller {
   }
 
   placeTags(): void {
-    for (const seat of [1, 2, 3]) {
+    const spots = [1, 2, 3].map((seat) => {
       const { x, y, behind } = this.stage.sight.tagPoint(seat);
-      placeTag(seat, x * window.innerWidth, y * window.innerHeight, behind);
-    }
+      return { seat, x: x * window.innerWidth, y: y * window.innerHeight, behind };
+    });
+    placeTags(spots);
   }
 
   readonly onAction = (action: ActionId): void => {
