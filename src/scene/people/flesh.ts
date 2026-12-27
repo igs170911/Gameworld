@@ -9,14 +9,14 @@ roughnessFactor = mix(roughnessFactor, 0.78, fur);`;
 /** 光在皮膚底下會散開，紅光走得最遠，所以明暗交界帶一點紅 */
 const SCATTER = `
 	float flesh = smoothstep(0.16, 0.32, dot(material.diffuseColor, vec3(0.4, 0.5, 0.1)));
-	vec3 spread = vec3(0.34, 0.13, 0.08);
+	vec3 spread = vec3(0.24, 0.13, 0.09);
 	vec3 bent = saturate((dot(soft, directLight.direction) + spread) / (1.0 + spread));
 	vec3 scattered = mix(vec3(dotNL), bent * (bent * 0.25 + 0.75), flesh) * directLight.color;`;
 
 /** 吊燈在頭頂，眼窩會太暗：桌面和牆反射回來的光補一點 */
 const BOUNCE = `
 	float seen = saturate(dot(soft, geometryViewDir)) * 0.75 + 0.25;
-	irradiance += vec3(1.0, 0.86, 0.72) * BOUNCE_LIGHT * seen;`;
+	irradiance += vec3(1.0, 0.92, 0.82) * BOUNCE_LIGHT * seen;`;
 
 const LIGHTS = THREE.ShaderChunk.lights_physical_pars_fragment
   .replace(/(vec3 irradiance = dotNL \* directLight\.color;)/, `$1${SCATTER}`)

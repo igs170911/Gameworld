@@ -29,7 +29,7 @@ async function picture(url: string | undefined, colored: boolean): Promise<THREE
 /** 牆壁和桌巾反射回來的光，臉的陰影面才看得清楚 */
 const FILL = 1.35;
 /** 臉和手的補光，兩邊一樣膚色才接得起來 */
-const BOUNCE = { head: 0.22, opacity: 0, eye: 0 };
+const BOUNCE = { head: 0.75, opacity: 0, eye: 0 };
 /** 人像拍得比較白，壓下來才像在燈泡底下 */
 const WARM = '#d8ccbd';
 const LOOKS: Record<Part, THREE.MeshStandardMaterialParameters> = {
