@@ -25,18 +25,14 @@ test('換衣服、走出大門，再回來坐下', async ({ page }) => {
     expect(look).toContain('"tee"');
   }).toPass({ timeout: 60_000 });
   await frames(page, 60);
-  // 大門在你背後：轉過去，再點它，人會自己走過去
+  // 大門在你背後：先轉過去，再點它，人會自己走過去
+  for (let i = 0; i < 6; i++) await turn(page, 283);
   const leave = talk.getByRole('button', { name: '出門走走' });
   await expect(async () => {
     if (await talk.isVisible()) await talk.getByRole('button', { name: '算了' }).click();
-    await page.mouse.move(60, 200);
-    await page.mouse.down();
-    await page.mouse.move(180, 200, { steps: 4 });
-    await page.mouse.up();
-    await frames(page, 25);
     await page.mouse.click(195, 330);
-    await expect(leave).toBeVisible({ timeout: 8000 });
-  }).toPass({ timeout: 200_000 });
+    await expect(leave).toBeVisible({ timeout: 15_000 });
+  }).toPass({ timeout: 90_000 });
   await leave.click();
   await expect(note).toHaveText(/到外面了/, { timeout: 120_000 });
   await expect(page.locator('body')).not.toHaveClass(/crossing/);
