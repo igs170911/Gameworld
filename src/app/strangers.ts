@@ -5,6 +5,8 @@ import street from './street.json';
 
 /** 街上的人從第幾號開始，接在家人後面 */
 const FIRST = 4;
+/** 看到事情會開口的路人有幾個；司機坐在車裡，不算 */
+const WITNESSES = 3;
 const LOOT = ['一包衛生紙', '兩顆糖果', '一張發票', '一把零錢', '一支原子筆'] as const;
 
 export const isStranger = (seat: Seat): boolean => seat >= FIRST;
@@ -19,4 +21,4 @@ export function greet(seat: Seat, random: Random): Remark {
 }
 
 /** 街上隨便一個人 */
-export const passerby = (random: Random): Seat => FIRST + Math.floor(random() * street.length);
+export const passerby = (random: Random): Seat => FIRST + Math.floor(random() * WITNESSES);

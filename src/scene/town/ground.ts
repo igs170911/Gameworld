@@ -7,12 +7,13 @@ export const FLOOR = -7.2;
 interface Solid extends Block {
   readonly turn: number;
   readonly top: number;
+  readonly flimsy: boolean;
 }
 
-/** 房子、圍牆、樹籬：[x, z, 半長, 半寬, 轉多少, 多高]，由 render/street/ 的腳本產生 */
+/** 房子、圍牆、樹籬：[x, z, 半長, 半寬, 轉多少, 多高，是不是樹叢]，由 render/street/ 的腳本產生 */
 export const SOLIDS: readonly Solid[] = plan.walls.map(
-  ([x = 0, z = 0, halfX = 0, halfZ = 0, turn = 0, high = 0]) => {
-    return { x, z, halfX, halfZ, turn, top: FLOOR + high };
+  ([x = 0, z = 0, halfX = 0, halfZ = 0, turn = 0, high = 0, leafy = 0]) => {
+    return { x, z, halfX, halfZ, turn, top: FLOOR + high, flimsy: leafy === 1 };
   },
 );
 

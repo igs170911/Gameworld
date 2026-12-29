@@ -62,10 +62,11 @@ export class Traffic {
     }
   }
 
-  /** 被你開走了，就不再自己跑 */
-  release(car: Vehicle): void {
+  /** 被你開走了，就不再自己跑；本來就沒人開的回 false */
+  release(car: Vehicle): boolean {
     const i = this.trips.findIndex((trip) => trip.car === car);
     if (i >= 0) this.trips.splice(i, 1);
+    return i >= 0;
   }
 
   private go(trip: Trip, dt: number, people: readonly { ahead: number; aside: number }[]): void {

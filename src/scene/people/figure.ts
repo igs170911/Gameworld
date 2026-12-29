@@ -14,7 +14,7 @@ const TURN = 14;
 /** 轉彎時身體往裡面傾、起跑往前傾、煞住往後仰 */
 const LEAN = { side: 0.0032, most: 0.13, ahead: 0.0016, run: 0.0022, ease: 7 } as const;
 /** 走、跑、蹲著走的腳步對得起來 */
-const STEPS: ReadonlySet<string> = new Set(['walk', 'run', 'sneak']);
+const STEPS: ReadonlySet<string> = new Set(['walk', 'run', 'sprint', 'sneak']);
 /** 這些關節算下半身 */
 const isLeg = (joint: string): boolean => /^(hips|thigh|shin|foot|toe)/u.test(joint);
 
@@ -44,6 +44,8 @@ export interface Whereabouts {
   readonly heading: number;
   readonly speed: number;
   readonly gait: Gait;
+  /** 腳離地板多高；沒寫就是站在地上 */
+  readonly lift?: number;
 }
 /** 兩手舉高扛東西時，這些關節不聽走路的動作 */
 const ARMS = ['arm', 'fore', 'hand'].flatMap((name) => [`${name}L`, `${name}R`]);
@@ -102,7 +104,7 @@ export class Figure {
   update(place: Whereabouts, dt: number): void {
     const { group, performer } = this;
     performer.update(dt);
-    group.position.set(place.at.x, here().room.floor, place.at.z);
+    group.position.set(place.at.x, here().room.floor + (place.lift ?? 0), place.at.z);
     this.shade.visible = performer.posture !== 'table';
     this.swing(place, dt);
     this.follow(performer.cue(place.speed, place.gait));

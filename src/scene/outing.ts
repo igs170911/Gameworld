@@ -34,6 +34,8 @@ export interface Outdoors {
   beside(at: Spot): string | null;
   /** 騎這台車；null 是下車 */
   ride(part: string | null): Seating | null;
+  /** 車上有人就先把他拉下來，坐進去了再通知 */
+  hijack(part: string, done: () => void): boolean;
   update(time: number, dt: number): void;
   /** 換天氣：晴天，或下雨的傍晚 */
   rain(rainy: boolean): void;
@@ -128,6 +130,11 @@ export class Outing {
   /** 騎上去；null 是下來 */
   ride(part: string | null): void {
     this.parts.me.ride(this.town?.ride(part) ?? null);
+  }
+
+  /** 搶一台正在開的車；車上沒人就回 false */
+  hijack(part: string, done: () => void): boolean {
+    return this.town?.hijack(part, done) ?? false;
   }
 
   update(time: number, dt: number): void {

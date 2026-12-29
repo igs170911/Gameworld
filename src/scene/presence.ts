@@ -1,31 +1,32 @@
 import * as THREE from 'three';
+import { Afoot } from './afoot';
 import type { CameraRig } from './cameraRig';
-import type { Actor } from './cast';
 import { blinkAt } from './cast';
 import type { Home } from './home';
-import { isBehind } from './nearby';
 import type { Look } from './people/clothes';
 import type { Outfit } from './people/outfit';
 import type { Gesture, Posture } from './people/performer';
 import { Restless } from './people/restless';
 import type { Seating } from './rider';
-import { sitOn } from './rider';
+import { hangOn, sitOn } from './rider';
 import type { Spot } from './terrain';
 import { glide, roomToFall } from './collide';
 import { Figure } from './people/figure';
+import { Hanging } from './hanging';
+import { Tread } from './tread';
 
 /** 手伸得到多遠 */
 export const REACH = 6.5;
 /** 鏡頭貼到頭上時就不畫自己，不然會看到頭的裡面 */
 const TOO_CLOSE = 4.5;
-/** 一步多長，踩下去多大聲 */
-const STEP = {
-  walk: { length: 7.5, loud: 0.35 },
-  run: { length: 10.8, loud: 0.6 },
-  sneak: { length: 5, loud: 0.08 },
-} as const;
-/** 掛在半空中、會擋住鏡頭的東西 */
-const HANGING = ['lantern1', 'lantern2', 'lamp'] as const;
+/** 動作最後留一點時間接下一個 */
+const BLEND = 0.12;
+/** 掉多高要彎一下膝蓋、多高要翻滾 */
+const DROP = { bend: 5, roll: 17 } as const;
+/** 離地幾秒才算在往下掉 */
+const FLOATING = 0.08;
+/** 跑多快，跳起來才是助跑跳 */
+const SPRINGY = 15;
 
 /** 畫面上某個位置的東西，和它在房間的哪裡 */
 export interface Aim {
@@ -35,24 +36,34 @@ export interface Aim {
 }
 
 /** 你在這個場景裡的身體：站、蹲、做動作 */
-export class Presence {
+export class Presence extends Afoot {
   /** 每踩一步通知一次，和多大聲 */
   onStep: (loud: number) => void = () => undefined;
-  private stride = 0;
+  /** 從高處跳下來落地 */
+  onLand: () => void = () => undefined;
+  private readonly tread = new Tread();
   private readonly restless = new Restless(Math.random);
   private fallen: Spot | null = null;
   private seating: Seating | null = null;
   private figure: Figure | null = null;
   private readonly indoorLight: THREE.Texture;
-  private readonly hanging: readonly THREE.Mesh[];
+  private readonly hanging: Hanging;
 
   constructor(
     private readonly scene: THREE.Scene,
-    private readonly rig: CameraRig,
+    rig: CameraRig,
     home: Home,
   ) {
+    super(rig);
     this.indoorLight = home.surroundings;
-    this.hanging = HANGING.map((name) => home.thing(name));
+    this.hanging = new Hanging(home);
+    this.rig.walker.fall.onLand = (drop) => {
+      this.land(drop);
+    };
+    this.rig.walker.routine.onLeg = (stunt) => {
+      this.figure?.perform(stunt);
+      return (this.figure?.lengthOf(stunt) ?? 1) - BLEND;
+    };
   }
 
   /** 站起來才看得到自己，開始玩了再下載 */
@@ -108,29 +119,6 @@ export class Presence {
     return this.figure?.performer.doing ?? null;
   }
 
-  get arrived(): boolean {
-    return this.rig.walker.arrived;
-  }
-
-  get at(): Spot {
-    return this.rig.walker.at;
-  }
-
-  /** 現在每秒走多快 */
-  get speed(): number {
-    return this.rig.walker.speed;
-  }
-
-  get heading(): number {
-    return this.rig.walker.heading;
-  }
-
-  /** 頭的位置，東西會不會打到用這個算 */
-  get head(): THREE.Vector3 {
-    const { at, head } = this.rig.walker;
-    return new THREE.Vector3(at.x, head - 1.5, at.z);
-  }
-
   get hand(): THREE.Object3D | undefined {
     return this.figure?.hand;
   }
@@ -157,6 +145,22 @@ export class Presence {
     figure.perform(gesture);
     if (gesture === 'roll') this.rig.walker.dash(figure.lengthOf('roll') * 0.8);
     return true;
+  }
+
+  /** 往前跳：面前有牆就翻過去、爬上去，在跑就助跑跳 */
+  leap(): boolean {
+    const { figure, rig } = this;
+    if (!figure || this.seating || figure.performer.busy || figure.performer.down) return false;
+    if (rig.walker.scramble()) return true;
+    return this.perform(rig.walker.speed > SPRINGY ? 'leap' : 'jump');
+  }
+
+  /** 落地：高的時候彎膝蓋，跑著從更高的地方跳下來就翻滾 */
+  private land(drop: number): void {
+    if (drop < DROP.bend) return;
+    this.onLand();
+    if (drop > DROP.roll && this.speed > SPRINGY) this.perform('roll');
+    else this.perform('land');
   }
 
   /** 挨打縮一下；正在做的動作會被打斷 */
@@ -188,10 +192,6 @@ export class Presence {
     this.pose('rest');
   }
 
-  turnTo(spot: Spot): void {
-    this.rig.walker.turnTo(spot);
-  }
-
   /** 走去摸得到的地方。已經在旁邊就回傳 false */
   approach({ part, x, z }: Aim): boolean {
     const { walker } = this.rig;
@@ -203,11 +203,6 @@ export class Presence {
     return true;
   }
 
-  /** 站在這個人背後 */
-  behind(actor: Actor): boolean {
-    return isBehind(actor, this.at);
-  }
-
   update(dt: number): void {
     const { figure, rig } = this;
     if (!figure) return;
@@ -217,11 +212,14 @@ export class Presence {
     if (performer.posture === 'rest' && walker.speed > 0) this.pose('stand');
     if (this.fallen) walker.at = glide(walker.at, this.fallen, dt);
     walker.crouched = performer.posture === 'crouch';
-    this.tread(dt);
+    performer.airborne = walker.fall.airtime > FLOATING;
+    const loud = this.tread.update(walker, dt, performer.busy || performer.airborne);
+    if (loud !== null) this.onStep(loud);
     this.idle(dt, figure);
-    this.clearSight();
+    this.hanging.clear(rig.head, camera.position);
     figure.update(walker, dt);
     if (this.seating) sitOn(figure, this.seating);
+    if (walker.routine.hold) hangOn(figure, walker.routine.hold);
     figure.face.show({ blink: blinkAt(performance.now() / 1000, 0), smile: 0.2 });
     if (this.seating) return;
     const { x, z } = walker.at;
@@ -235,28 +233,5 @@ export class Presence {
     const resting = this.rig.walker.speed === 0 && performer.posture === 'stand';
     const fidget = this.restless.update(dt, resting && !performer.busy && !this.lifting);
     if (fidget) figure.perform(fidget);
-  }
-
-  private tread(dt: number): void {
-    const { speed, gait } = this.rig.walker;
-    this.stride += speed * dt;
-    if (speed === 0) this.stride = 0;
-    if (this.stride < STEP[gait].length || this.figure?.performer.busy) return;
-    this.stride = 0;
-    this.onStep(STEP[gait].loud);
-  }
-
-  /** 鏡頭跟你中間隔著吊燈或燈籠，就先不畫它 */
-  private clearSight(): void {
-    const { head, camera } = this.rig;
-    const sight = new THREE.Line3(head, camera.position);
-    const apart = head.distanceTo(camera.position) > 1;
-    for (const mesh of this.hanging) {
-      const { geometry, position, material } = mesh;
-      const near = sight.closestPointToPoint(position, true, new THREE.Vector3());
-      const size = geometry.boundingSphere?.radius ?? 0;
-      // 只是不畫，東西還在，照樣可以打到
-      (material as THREE.Material).visible = !apart || near.distanceTo(position) > size * 0.7;
-    }
   }
 }

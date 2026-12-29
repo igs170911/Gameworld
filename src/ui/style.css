@@ -587,6 +587,15 @@ label span {
   border-radius: 50%;
 }
 
+/* 衝刺：衝的時候，金色的高度是還剩多少力氣 */
+#dash {
+  grid-column: 3;
+}
+
+#dash.on {
+  background: linear-gradient(to top, var(--gold) var(--breath, 100%), var(--paper) 0);
+}
+
 /* 在車上換成踏板，走路的按鈕先收起來 */
 #pedals {
   position: fixed;
@@ -621,8 +630,8 @@ label span {
 
 #poke {
   position: fixed;
-  right: 14px;
-  bottom: 158px;
+  right: 82px;
+  bottom: 156px;
   min-height: 60px;
   font-size: 20px;
 }

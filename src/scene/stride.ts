@@ -13,6 +13,7 @@ const PUSH = { dead: 0.08, walk: 0.8 } as const;
 const AMBLE = 0.4;
 /** 跑超過多快換成跑步的動作；慢下來要更慢才換回來，不會一直切換 */
 const JOG = { up: 17, down: 14.5 } as const;
+const SPRINT = { up: 30, down: 26 } as const;
 /** 偏這麼多（弧度）以內照常走，超過這麼多就先轉身再走 */
 const PIVOT = { free: 0.7, full: 2 } as const;
 /** 轉身的時候還剩多少速度 */
@@ -33,10 +34,11 @@ export function turnBetween(from: number, to: number): number {
 }
 
 /** 搖桿推多少，想走多快：輕推慢慢走，推到底用跑的 */
-export function speedFor(push: number, crouched: boolean): number {
+export function speedFor(push: number, crouched: boolean, sprinting = false): number {
   if (push < PUSH.dead) return 0;
   const share = Math.min(1, push / PUSH.walk);
   if (crouched) return PACE.sneak * share;
+  if (sprinting) return PACE.sprint * share;
   const walk = PACE.walk * mix(AMBLE, 1, share);
   return mix(walk, PACE.run, (push - PUSH.walk) / (1 - PUSH.walk));
 }
@@ -79,7 +81,9 @@ export class Stride {
   }
 
   private pick(): Gait {
-    const running = this.speed > (this.gait === 'run' ? JOG.down : JOG.up);
-    return running ? 'run' : 'walk';
+    const { gait, speed } = this;
+    if (speed > (gait === 'sprint' ? SPRINT.down : SPRINT.up)) return 'sprint';
+    const jogging = gait === 'run' || gait === 'sprint';
+    return speed > (jogging ? JOG.down : JOG.up) ? 'run' : 'walk';
   }
 }

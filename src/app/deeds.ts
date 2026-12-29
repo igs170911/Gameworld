@@ -28,6 +28,9 @@ export class Deeds {
     stage.me.onStep = (loud) => {
       sound.step(loud);
     };
+    stage.me.onLand = () => {
+      sound.make('land');
+    };
   }
 
   /** 伸手拿這個人面前的瓜子 */

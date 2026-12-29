@@ -1,6 +1,6 @@
 import type { Block, Terrain } from './terrain';
 
-const SOFA: Block = { x: -14.5, z: -1.5, halfX: 2.6, halfZ: 7.5 };
+const SOFA: Block = { x: -14.5, z: -1.5, halfX: 2.6, halfZ: 7.5, top: -2.4 };
 const ALTAR: Block = { x: 14.2, z: -0.5, halfX: 2.5, halfZ: 6.8 };
 const BOOKSHELF: Block = { x: -8.5, z: 20, halfX: 5, halfZ: 1.9 };
 

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   banter,
@@ -41,7 +42,7 @@ describe('家人說的話', () => {
     const strangers = street.flatMap(({ hello, hurt, angry }, i) =>
       [...hello, ...hurt, ...angry].map((text) => clipOf(i + 4, text)),
     );
-    const answers = [1, 2, 3, 4, 5, 6].flatMap((seat) =>
+    const answers = [1, 2, 3, 4, 5, 6, 7].flatMap((seat) =>
       offersFor(seat).flatMap(({ replies }) => replies.map((text) => clipOf(seat, text))),
     );
     const spoken = new Set([...topics, ...bickering, ...strangers, ...answers]);
@@ -152,5 +153,11 @@ describe('摸家裡的東西', () => {
     ] as const) {
       expect(reactTo({ thing }, constant(0.5)).note).not.toBe('');
     }
+  });
+
+  it('每個會說話的人，畫面上都有他的名牌和對話泡泡', () => {
+    const page = readFileSync('index.html', 'utf8');
+    for (const seat of [1, 2, 3, 4, 5, 6, 7])
+      for (const part of ['say', 'tag']) expect(page).toContain(`id="${part}-${seat}"`);
   });
 });

@@ -6,6 +6,7 @@ import { Actor } from '../cast';
 import { Figure } from '../people/figure';
 import { FLOOR } from './ground';
 import { besideRoad } from './road';
+import { Driver } from './driver';
 import { Stroller } from './stroller';
 
 /** 頭多高 */
@@ -29,6 +30,8 @@ const PEOPLE: readonly Passerby[] = [
   { who: 'farmer', seat: 4, nature: 'brave', from: 12, to: 110, aside: -4, start: 24 },
   { who: 'auntie', seat: 5, nature: 'timid', from: -26, to: 70, aside: 4.35, start: 13 },
   { who: 'student', seat: 6, nature: 'brave', from: 60, to: 250, aside: -4, start: 70 },
+  // 開車的人，被拉下車以後就在路邊走
+  { who: 'driver', seat: 7, nature: 'brave', from: -20, to: 240, aside: 4.35, start: 30 },
 ];
 
 export function strollers(random: () => number): readonly Stroller[] {
@@ -37,7 +40,8 @@ export function strollers(random: () => number): readonly Stroller[] {
     const route = Array.from({ length: count + 1 }, (_, i) => besideRoad(from + i * STEP, aside));
     const { x, z, along } = besideRoad(start, aside);
     const actor = new Actor(who, seat, { x, y: FLOOR + HEAD, z, heading: along });
-    return new Stroller(actor, nature, route, random);
+    const Kind = who === 'driver' ? Driver : Stroller;
+    return new Kind(actor, nature, route, random);
   });
 }
 

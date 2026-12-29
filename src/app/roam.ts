@@ -19,6 +19,7 @@ import type { Talk } from './talk';
 import { reactTo, VERBS } from './touches';
 
 const LOOK_EVERY = 12;
+const LEAPS = { vault: '翻過', climb: '爬上' } as const;
 const CHAT_CHANCE = 0.35;
 
 interface World {
@@ -108,7 +109,19 @@ export class Roam {
     this.show(this.near === null ? null : this.verbFor(this.near));
     const empty = this.stage.scuffle.hands.held === null;
     find('throw').hidden = find('drop').hidden = empty;
-    find('jump').textContent = this.stage.me.posture === 'crouch' ? '翻滾' : '跳';
+    this.hint();
+  }
+
+  /** 跳的按鈕現在會做什麼、還有多少力氣可以衝 */
+  private hint(): void {
+    const { me } = this.stage;
+    const { obstacle } = me;
+    const leap = obstacle === null ? '跳' : LEAPS[obstacle];
+    find('jump').textContent = me.posture === 'crouch' ? '翻滾' : leap;
+    const dash = find('dash');
+    if (me.arrived && me.speed === 0) me.breath.sprinting = false;
+    dash.classList.toggle('on', me.breath.sprinting);
+    dash.style.setProperty('--breath', `${Math.round(me.breath.left * 100)}%`);
   }
 
   /** 按鈕上寫什麼；選單開著就先收起來 */

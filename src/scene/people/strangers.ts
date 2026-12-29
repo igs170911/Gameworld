@@ -4,6 +4,11 @@ import auntieHair from './assets/auntie_hair.webp';
 import auntieLocks from './assets/auntie_hair.bin?inline';
 import auntieHead from './assets/auntie_head.webp';
 import auntieHeadBumps from './assets/auntie_head_n.webp';
+import driver from './assets/driver.glb?inline';
+import driverHair from './assets/driver_hair.webp';
+import driverLocks from './assets/driver_hair.bin?inline';
+import driverHead from './assets/driver_head.webp';
+import driverHeadBumps from './assets/driver_head_n.webp';
 import farmer from './assets/farmer.glb?inline';
 import farmerHair from './assets/farmer_hair.webp';
 import farmerLocks from './assets/farmer_hair.bin?inline';
@@ -16,7 +21,7 @@ import studentHead from './assets/student_head.webp';
 import studentHeadBumps from './assets/student_head_n.webp';
 import type { Files } from './model';
 
-/** 街上的三個路人 */
+/** 街上的路人，和開車經過的人 */
 export const STRANGERS: Readonly<Record<Stranger, Files>> = {
   farmer: {
     model: farmer,
@@ -41,5 +46,13 @@ export const STRANGERS: Readonly<Record<Stranger, Files>> = {
     hair: { locks: studentLocks, color: '#1d1815' },
     manner: 'm',
     scale: 0.96,
+  },
+  driver: {
+    model: driver,
+    look: { top: 'uncle_polo', bottom: 'uncle_jeans', shoes: 'uncle_shoes', hat: null },
+    skins: { head: [driverHead, driverHeadBumps], opacity: [driverHair] },
+    hair: { locks: driverLocks, color: '#1f1a17' },
+    manner: 'm',
+    scale: 0.95,
   },
 };

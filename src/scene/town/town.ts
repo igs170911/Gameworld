@@ -8,6 +8,7 @@ import { Scuffle } from '../scuffle';
 import { GATE } from '../sight';
 import { Clutter } from './clutter';
 import { daylight } from './daylight';
+import { Driver } from './driver';
 import { Evening, HAZE } from './evening';
 import { Garage } from './garage';
 import { FLOOR, OUTLOOK, SOLIDS, STREET_GROUND } from './ground';
@@ -81,8 +82,10 @@ async function crowd(me: Presence, { group, street, shadeAt, sky }: Setting) {
   const [props, agenda] = [new Props(), new Agenda()];
   const hands = new Hands(props, me);
   const clutter = new Clutter({ ...place, props, hands });
-  const roadside = new Roadside({ me, garage, clutter, traffic: new Traffic(garage, Math.random) });
   const folk = strollers(Math.random);
+  const driver = folk.find((one): one is Driver => one instanceof Driver) ?? null;
+  const traffic = new Traffic(garage, Math.random);
+  const roadside = new Roadside({ me, garage, clutter, traffic, driver });
   const scuffle = new Scuffle({
     ...{ me, folk, props, hands, agenda, stock: roadside },
     recruit: ({ actor }) => meet(actor.name, sky.reflection),
@@ -114,6 +117,7 @@ export async function openTown(me: Presence): Promise<Outdoors> {
     beside: (at) => garage.nearest(at, BESIDE)?.name ?? (atShrine(at) ? SHRINE : null),
     touch: (part) => roadside.touch(part),
     ride: (part) => roadside.lend(part),
+    hijack: (part, done) => roadside.hijack(part, scuffle, done),
     update: (time, dt) => {
       street.breathe(time);
       sky.dome.position.set(me.at.x, FLOOR, me.at.z);

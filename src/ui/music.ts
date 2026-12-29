@@ -18,7 +18,7 @@ export class Music {
   /** 還沒點過畫面不能出聲，所以按下「開始玩」時會再叫一次 */
   start(): void {
     if (!this.wanted || this.current || !this.speaker.context) return;
-    this.current = this.speaker.play('music', VOLUME, true);
+    this.current = this.speaker.play('music', VOLUME, { loop: true });
   }
 
   private stop(): void {

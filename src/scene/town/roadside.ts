@@ -7,7 +7,9 @@ import type { Spot } from '../terrain';
 import type { Touch } from '../things';
 import { thingOf } from '../things';
 import type { Clutter } from './clutter';
+import type { Driver } from './driver';
 import type { Garage } from './garage';
+import { Hijack } from './hijack';
 import type { Traffic } from './traffic';
 import type { Vehicle } from './vehicle';
 import { HARD } from './vehicle';
@@ -26,6 +28,7 @@ interface World {
   readonly garage: Garage;
   readonly clutter: Clutter;
   readonly traffic: Traffic;
+  readonly driver: Driver | null;
 }
 
 /** 路邊能動的東西：雜物、停著的車、開過去的車 */
@@ -34,7 +37,11 @@ export class Roadside implements Stock {
   /** 你正在騎哪一台 */
   private riding: Vehicle | null = null;
 
+  private readonly robbery: Hijack | null;
+
   constructor(private readonly world: World) {
+    const { me, traffic, driver } = world;
+    this.robbery = driver && new Hijack({ me, traffic, driver });
     world.traffic.onHonk = (at) => {
       if (this.hears(at)) this.onNoise('honk');
     };
@@ -80,7 +87,14 @@ export class Roadside implements Stock {
     return riding;
   }
 
+  /** 車上有人在開，就先把他拉下來，坐好了再通知；沒有人就回 false */
+  hijack(part: string, scuffle: Scuffle, done: () => void): boolean {
+    const car = this.world.garage.find(part);
+    return car !== null && (this.robbery?.start(car, scuffle, done) ?? false);
+  }
+
   update(dt: number, scuffle: Scuffle): void {
+    this.robbery?.update(dt);
     const { me, garage, clutter, traffic } = this.world;
     traffic.update(dt, [me.at, ...scuffle.folk.map(({ at }) => at)]);
     garage.update(dt);

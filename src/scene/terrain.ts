@@ -11,6 +11,8 @@ export interface Block extends Spot {
   readonly turn?: number;
   /** 頂端多高，鏡頭不能穿過去；沒寫就只擋人 */
   readonly top?: number;
+  /** 樹叢、機車：可以翻過去，但是不能站在上面 */
+  readonly flimsy?: boolean;
 }
 /** 圓的東西 */
 interface Round extends Spot {

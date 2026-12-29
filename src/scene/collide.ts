@@ -3,6 +3,12 @@ import { facing, here, within } from './terrain';
 
 /** 人的半徑 */
 const BODY = 1.6;
+/** 腳抬這麼高以內，直接踩上去 */
+const STEP = 1.5;
+/** 頂端比地板高這麼多才算東西；田埂只是擋著不給過 */
+const REAL = 0.5;
+/** 腳跨出邊緣多少還站得住 */
+const TOES = 0.6;
 /** 兩個人站多近 */
 const APART = 2.7;
 /** 往後倒的時候，頭會落在多後面 */
@@ -21,10 +27,35 @@ function pushFrom(block: Block, spot: Spot, body: number): Spot {
   return { x: spot.x + a * cos - b * sin, z: spot.z + a * sin + b * cos };
 }
 
-/** 把位置推到不會穿牆、穿桌子的地方；body 是半徑，車子比人大 */
-export function keepClear(spot: Spot, body = BODY): Spot {
+/** 頂端可以站人嗎 */
+export function standable({ top, flimsy }: Block): boolean {
+  return top !== undefined && top > here().room.floor + REAL && !flimsy;
+}
+
+/** 腳踩得到的最高的地方：地板、牆頭或車頂。foot 是現在腳的高度 */
+export function footing(spot: Spot, foot: number): number {
+  return here().blocks.reduce((high, block) => {
+    const { top = 0, halfX, halfZ } = block;
+    if (top <= high || top > foot + STEP || !standable(block)) return high;
+    const [along, across] = within(block, spot);
+    return Math.abs(along) < halfX + TOES && Math.abs(across) < halfZ + TOES ? top : high;
+  }, here().room.floor);
+}
+
+interface Body {
+  /** 半徑，車子比人大 */
+  readonly body?: number;
+  /** 腳多高：比腳低的東西擋不到 */
+  readonly foot?: number;
+}
+
+/** 把位置推到不會穿牆、穿桌子的地方 */
+export function keepClear(spot: Spot, { body = BODY, foot = here().room.floor }: Body = {}): Spot {
   const { rounds, blocks, room } = here();
-  let { x, z } = blocks.reduce((at, block) => pushFrom(block, at, body), spot);
+  let { x, z } = blocks.reduce((at, block) => {
+    const under = standable(block) && (block.top ?? 0) <= foot + STEP;
+    return under ? at : pushFrom(block, at, body);
+  }, spot);
   for (const round of rounds) {
     const distance = Math.hypot(x - round.x, z - round.z);
     const push = round.radius + body - distance;

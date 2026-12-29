@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { ARM, LEG, reach } from './limbs';
 import type { Figure } from './people/figure';
+import type { Hold } from './routine';
 import type { Spot } from './terrain';
 import type { Mount } from './walker';
 
@@ -18,36 +20,6 @@ export interface Seating extends Mount {
 }
 
 const SIDES = ['L', 'R'] as const;
-
-/** 轉一個關節，讓 end 靠近 goal */
-function swing(joint: THREE.Object3D, end: THREE.Object3D, goal: THREE.Vector3): void {
-  const from = joint.getWorldPosition(new THREE.Vector3());
-  const now = end.getWorldPosition(new THREE.Vector3()).sub(from).normalize();
-  const turn = new THREE.Quaternion().setFromUnitVectors(now, goal.clone().sub(from).normalize());
-  const parent = joint.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion();
-  const world = joint.getWorldQuaternion(new THREE.Quaternion());
-  joint.quaternion.copy(parent.invert().multiply(turn).multiply(world));
-  joint.updateWorldMatrix(false, true);
-}
-
-/** 從身體到末端的三個關節 */
-const ARM = ['arm', 'fore', 'hand'] as const;
-const LEG = ['thigh', 'shin', 'foot'] as const;
-
-/** 手伸到握把上、腳踩到踏板上：中間和根部的關節輪流轉，幾次就碰得到 */
-function reach(
-  body: THREE.Object3D,
-  limb: typeof ARM | typeof LEG,
-  side: 'L' | 'R',
-  goal: THREE.Vector3,
-): void {
-  const [root, middle, end] = limb.map((name) => body.getObjectByName(`${name}${side}`));
-  if (!root || !middle || !end) return;
-  for (let i = 0; i < 6; i++) {
-    swing(middle, end, goal);
-    swing(root, end, goal);
-  }
-}
 
 /** 坐好、手握好。每一格在身體的動作之後做 */
 export function sitOn(figure: Figure, { at, heading, seat }: Seating): void {
@@ -68,7 +40,18 @@ export function sitOn(figure: Figure, { at, heading, seat }: Seating): void {
     return new THREE.Vector3(x, floor + high, z);
   };
   for (const side of SIDES) {
-    reach(group, ARM, side, spot(seat.grip, side));
-    if (seat.pedal) reach(group, LEG, side, spot(seat.pedal, side));
+    reach(group, { limb: ARM, side, goal: spot(seat.grip, side) });
+    if (seat.pedal) reach(group, { limb: LEG, side, goal: spot(seat.pedal, side) });
   }
+}
+
+/** 翻牆、攀住牆頭：手要真的扶在上面 */
+export function hangOn({ group }: Figure, { left, right, firm }: Hold): void {
+  group.updateWorldMatrix(true, true);
+  const hands = [
+    { side: 'L', at: left },
+    { side: 'R', at: right },
+  ] as const;
+  for (const { side, at } of hands)
+    if (at) reach(group, { limb: ARM, side, goal: new THREE.Vector3(...at), firm });
 }

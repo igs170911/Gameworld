@@ -5,6 +5,12 @@ const SPARE = 0.5;
 /** 太晚才載到就不播了，不然嘴巴早就停了才出聲（毫秒） */
 const TOO_LATE = 700;
 
+interface Manner {
+  readonly loop?: boolean;
+  /** 放慢、放快；慢一點聲音會比較低 */
+  readonly rate?: number;
+}
+
 interface Playing {
   stop(): void;
 }
@@ -37,13 +43,13 @@ export class Speaker {
     this.clips.open('voices').catch(() => undefined);
   }
 
-  play(name: string, volume: number, loop = false): Playing {
+  play(name: string, volume: number, { loop = false, rate = 1 }: Manner = {}): Playing {
     let source: AudioBufferSourceNode | null = null;
     let stopped = false;
     const asked = performance.now();
     void this.decode(name, loop).then((buffer) => {
       const late = !loop && performance.now() - asked > TOO_LATE;
-      if (buffer && !stopped && !late) source = this.start(buffer, volume, loop);
+      if (buffer && !stopped && !late) source = this.start(buffer, volume, { loop, rate });
     });
     return {
       stop: () => {
@@ -67,7 +73,11 @@ export class Speaker {
     return packed && this.context ? this.context.decodeAudioData(packed) : null;
   }
 
-  private start(buffer: AudioBuffer, volume: number, loop: boolean): AudioBufferSourceNode | null {
+  private start(
+    buffer: AudioBuffer,
+    volume: number,
+    { loop, rate }: Required<Manner>,
+  ): AudioBufferSourceNode | null {
     const { context } = this;
     if (!context) return null;
     const source = context.createBufferSource();
@@ -75,6 +85,7 @@ export class Speaker {
     const gain = context.createGain();
     gain.gain.value = volume;
     source.connect(gain).connect(context.destination);
+    source.playbackRate.value = rate;
     source.loop = loop;
     if (loop) {
       source.loopStart = SPARE;

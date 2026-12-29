@@ -52,7 +52,8 @@ export class Vehicle implements Seating {
     this.spec = RIDES[kind];
     const [halfX, halfZ] = this.spec.half;
     const top = FLOOR + this.spec.high;
-    this.block = { x: NOWHERE, z: NOWHERE, halfX, halfZ, turn: 0, top };
+    const flimsy = !this.spec.alarm;
+    this.block = { x: NOWHERE, z: NOWHERE, halfX, halfZ, turn: 0, top, flimsy };
     const shape = new THREE.BoxGeometry(halfZ * 2, this.spec.high, halfX * 2);
     this.target = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ visible: false }));
     this.target.name = name;
@@ -79,6 +80,14 @@ export class Vehicle implements Seating {
     const [ux, uz] = this.forward;
     const off = this.spec.half[1] + 3;
     return { x: this.at.x + uz * off, z: this.at.z - ux * off };
+  }
+
+  /** 離這個位置比較近的那一邊車門 */
+  doorBeside(spot: Spot): Spot {
+    const { door, at } = this;
+    const across = { x: 2 * at.x - door.x, z: 2 * at.z - door.z };
+    const far = (goal: Spot): number => Math.hypot(goal.x - spot.x, goal.z - spot.z);
+    return far(door) <= far(across) ? door : across;
   }
 
   /** 有人在開 */
@@ -154,7 +163,7 @@ export class Vehicle implements Seating {
     const [half, wide] = this.spec.half;
     return [half - wide, wide - half, 0].reduce((at, off) => {
       const part = { x: at.x + ux * off, z: at.z + uz * off };
-      const clear = keepClear(part, wide);
+      const clear = keepClear(part, { body: wide });
       return { x: at.x + clear.x - part.x, z: at.z + clear.z - part.z };
     }, spot);
   }

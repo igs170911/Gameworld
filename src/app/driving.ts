@@ -60,7 +60,7 @@ export class Driving {
     if (!isRide(thing)) return [];
     return [
       choice(BOARD[thing], () => {
-        this.board(part, thing);
+        this.approach(part, thing);
       }),
       choice('踢一腳', () => {
         this.world.brawl.attack();
@@ -100,9 +100,18 @@ export class Driving {
     if (this.on) this.world.sound.rev(this.world.stage.me.effort);
   }
 
+  /** 車上有人在開，就先把他拉下來 */
+  private approach(part: string, thing: Ride): void {
+    const { stage } = this.world;
+    if (stage.scuffle.hands.held !== null) stage.scuffle.drop();
+    const robbing = stage.outing.hijack(part, () => {
+      this.board(part, thing);
+    });
+    if (!robbing) this.board(part, thing);
+  }
+
   private board(part: string, thing: Ride): void {
     const { stage, sound, brawl } = this.world;
-    if (stage.scuffle.hands.held !== null) stage.scuffle.drop();
     stage.outing.ride(part);
     if (!this.on) return;
     this.part = part;
