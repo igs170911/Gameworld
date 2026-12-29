@@ -18,6 +18,10 @@ interface World extends Repertoire {
 
 /** 站著是跳，面前有牆就翻過去、爬上去；蹲著是翻滾 */
 function jump({ stage, sound }: World): void {
+  if (stage.me.swim.on) {
+    stage.me.swim.dive(false);
+    return;
+  }
   if (stage.me.posture === 'crouch') {
     stage.me.perform('roll');
     return;
@@ -30,6 +34,10 @@ function jump({ stage, sound }: World): void {
 
 /** 蹲下、站起來；衝刺的時候是撲出去翻滾 */
 function duck({ stage: { me } }: World): void {
+  if (me.swim.on) {
+    me.swim.dive(!me.swim.under);
+    return;
+  }
   if (me.speed > TEARING) {
     me.perform('roll');
     return;

@@ -1,4 +1,5 @@
 import type { Block, Spot, Terrain } from '../terrain';
+import type { Pond } from '../pond';
 import plan from './assets/ground.json';
 
 /** 跟客廳的地板一樣高，走路和丟東西都不用另外算 */
@@ -24,6 +25,13 @@ const [doorX = 0, doorZ = 0] = plan.door;
 /** 走出門站的位置，面向路的前方 */
 export const OUTLOOK = { x: doorX, z: doorZ, heading: 2.35 } as const;
 
+function pondOf([x = 0, z = 0, halfX = 0, halfZ = 0, round = 0, ...rest]: number[]): Pond {
+  const [turn = 0, water = 0, deep = 0, run = 0] = rest;
+  return { x, z, halfX, halfZ, round, turn, water, deep, run };
+}
+/** 巷子走到底的埤塘 */
+export const POND = pondOf(plan.pond);
+
 const xs = CENTRE.map(({ x }) => x);
 const zs = CENTRE.map(({ z }) => z);
 /** 路兩旁各留多寬 */
@@ -42,6 +50,7 @@ export const STREET_GROUND: Terrain = {
   rounds: plan.rounds.map(([x = 0, z = 0, radius = 0]) => ({ x, z, radius })),
   blocks: SOLIDS,
   shelves: [],
+  pond: POND,
   table: { x: 0, z: 0, radius: 0, top: FLOOR, under: FLOOR },
   circle: { x: 0, z: 0, radius: 0 },
   corners: [OUTLOOK],

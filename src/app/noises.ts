@@ -17,4 +17,6 @@ export const STREET = {
   crash: 'dent',
   pass: 'pass',
   blocked: 'thud',
+  splash: 'splash',
+  paddle: 'paddle',
 } as const satisfies Record<string, Noise>;

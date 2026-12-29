@@ -10,6 +10,7 @@ import type { Spot } from './terrain';
 import { here } from './terrain';
 import type { Wish } from './stride';
 import { speedFor, Stride } from './stride';
+import { Swim } from './swim';
 import { EYE, HEAD } from './view';
 
 /** 翻滾、衝刺每秒多快 */
@@ -56,6 +57,7 @@ export class Walker {
   /** 翻牆、爬上去 */
   readonly routine = new Routine();
   readonly breath = new Breath();
+  readonly swim = new Swim();
   /** 正騎著什麼；用走的就沒有 */
   mount: Mount | null = null;
   private goal: Spot | null = null;
@@ -182,7 +184,7 @@ export class Walker {
     else this.move(this.stride.step(this.wish(ahead, aside, yaw), this.crouched, dt));
     this.speed = Math.hypot(this.at.x - x, this.at.z - z) / dt;
     this.stride.bump(this.speed);
-    this.fall.update(this.at, dt);
+    this.fall.update(this.at, dt, this.swim.update(this.at, dt));
     this.breath.update(this.gait === 'sprint', dt);
     if (this.goal) this.arrive(this.goal, dt);
   }
@@ -199,14 +201,15 @@ export class Walker {
     const speed = speedFor(Math.hypot(ahead, aside), this.crouched, sprinting);
     if (speed > 0) {
       this.goal = null;
-      return { heading: yaw + Math.PI - Math.atan2(aside, ahead), speed };
+      const heading = yaw + Math.PI - Math.atan2(aside, ahead);
+      return { heading, speed: this.swim.slow(speed) };
     }
     const { goal, at } = this;
     if (!goal) return null;
     const [ux, uz] = headingFor(at, goal);
     const pace = this.crouched ? PACE.sneak : PACE.walk;
     const slow = Math.max(ARRIVE.least, apart(at, goal) * ARRIVE.ease);
-    return { heading: Math.atan2(ux, uz), speed: Math.min(pace, slow) };
+    return { heading: Math.atan2(ux, uz), speed: this.swim.slow(Math.min(pace, slow)) };
   }
 
   /** 照排好的路線翻過去；速度留著，落地接著跑 */

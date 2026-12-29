@@ -1,3 +1,5 @@
+import type { Pond } from './pond';
+
 /** 地板上的一個位置 */
 export interface Spot {
   readonly x: number;
@@ -38,6 +40,8 @@ export interface Terrain {
   readonly rounds: readonly Round[];
   readonly blocks: readonly Block[];
   readonly shelves: readonly Shelf[];
+  /** 可以下去游泳的水塘 */
+  readonly pond?: Pond;
   /** 桌子：桌面和桌底的高度 */
   readonly table: Round & { readonly top: number; readonly under: number };
   /** 牌桌和圍著坐的人，走過去要從外面繞 */

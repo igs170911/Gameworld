@@ -3,6 +3,7 @@ import { turnBetween } from '../stride';
 import { here } from '../terrain';
 import { Face } from './face';
 import type { FigureModel } from './model';
+import { soak } from './soak';
 import type { Outfit } from './outfit';
 import { Held } from './held';
 import { Layer } from './layer';
@@ -26,8 +27,8 @@ function blob(): THREE.Mesh {
   canvas.width = canvas.height = size;
   const pen = canvas.getContext('2d');
   const shade = pen?.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
-  shade?.addColorStop(0, 'rgb(10 4 2 / 75%)');
-  shade?.addColorStop(1, 'rgb(10 4 2 / 0%)');
+  shade?.addColorStop(0, 'rgb(0 0 0 / 75%)');
+  shade?.addColorStop(1, 'rgb(0 0 0 / 0%)');
   if (pen && shade) {
     pen.fillStyle = shade;
     pen.fillRect(0, 0, size, size);
@@ -97,6 +98,11 @@ export class Figure {
     return this.model.outfit;
   }
 
+  /** 衣服濕了多少，0 到 1 */
+  soak(wet: number): void {
+    for (const { material } of this.outfit.worn.values()) soak(material, wet);
+  }
+
   /** 手上的東西先收起來，下一格再拿出來 */
   stow(): void {
     this.held.show(null);
@@ -118,7 +124,7 @@ export class Figure {
     performer.update(dt);
     group.position.set(place.at.x, here().room.floor + (place.lift ?? 0), place.at.z);
     this.held.show(performer.doing);
-    this.shade.visible = performer.posture !== 'table';
+    this.shade.visible = performer.posture !== 'table' && (place.lift ?? 0) >= 0;
     this.swing(place, dt);
     this.follow(performer.cue(place.speed, place.gait));
     this.legs.blend(dt);

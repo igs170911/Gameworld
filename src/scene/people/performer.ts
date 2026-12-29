@@ -132,6 +132,10 @@ export const LOUNGING: ReadonlySet<Posture> = new Set(['rest', 'ground', 'lean']
 export const keepsSeat = (posture: Posture, gesture: Gesture): boolean =>
   LOUNGING.has(posture) && CARRIED.has(gesture);
 const STILL = 0.6;
+/** 游多快的時候動作照原速播 */
+const PADDLE = { pace: 9, least: 0.7, most: 1.45, hover: 0.35 } as const;
+/** 在水裡也能做的：只用到手 */
+export const isCarried = (gesture: Gesture): boolean => CARRIED.has(gesture);
 
 export interface Cue {
   readonly clip: string;
@@ -146,6 +150,8 @@ export class Performer {
   posture: Posture = 'stand';
   /** 腳沒踩到東西，正在往下掉 */
   airborne = false;
+  /** 在水裡：游、潛；踩得到底是 null */
+  swimming: 'swim' | 'dive' | null = null;
   private gesture: { readonly name: Gesture; left: number } | null = null;
 
   /** 做一個動作；seconds 是這個動作多長 */
@@ -195,8 +201,25 @@ export class Performer {
     return { clip: HOLDS[posture], rate: 1, once: false, upper: doing };
   }
 
+  /** 划水；停下來就踩水，手還可以揮 */
+  private paddle(stroke: 'swim' | 'dive', speed: number): Cue {
+    if (speed > STILL) {
+      const rate = Math.min(PADDLE.most, Math.max(PADDLE.least, speed / PADDLE.pace));
+      return { clip: stroke, rate, once: false };
+    }
+    if (stroke === 'dive') return { clip: 'dive', rate: PADDLE.hover, once: false };
+    const tread = { clip: 'tread', rate: 1, once: false };
+    return this.doing && CARRIED.has(this.doing) ? { ...tread, upper: this.doing } : tread;
+  }
+
   /** speed 是現在實際移動多快 */
   cue(speed: number, gait: Gait): Cue {
+    return this.swimming && !this.down
+      ? this.paddle(this.swimming, speed)
+      : this.ashore(speed, gait);
+  }
+
+  private ashore(speed: number, gait: Gait): Cue {
     const { posture } = this;
     if (this.falling) return { clip: 'air', rate: 1, once: false };
     const moving = speed > STILL && !FIXED.has(posture);

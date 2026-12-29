@@ -9,6 +9,12 @@ const TOUCH = 0.3;
 /** 踩上矮東西時多快抬上去 */
 const STEP_UP = 16;
 
+/** 走下斜坡，地面一直在變低，差這麼多還算踩著 */
+const SLOPE = 3;
+/** 掉進水裡，離漂著的高度這麼近就浮住；多快浮上來、沉下去 */
+const BOB = 1.5;
+const RISE = 3;
+
 /** 腳離地多高：站在牆上、車頂上，走出邊緣就掉下去 */
 export class Fall {
   /** 腳底離地板多高 */
@@ -17,6 +23,8 @@ export class Fall {
   airtime = 0;
   /** 落地時通知，從多高掉下來 */
   onLand: (drop: number) => void = () => undefined;
+  /** 已經浮住了，潛下去不算掉下去 */
+  private afloat = false;
   private speed = 0;
   private from = 0;
 
@@ -25,10 +33,16 @@ export class Fall {
     this.speed = this.airtime = 0;
   }
 
-  update(at: Spot, dt: number): void {
+  /** float 是漂在水上的高度；踩得到底就是 null */
+  update(at: Spot, dt: number, float: number | null = null): void {
+    this.afloat = float !== null && (this.afloat || this.lift < float + BOB);
+    if (float !== null && this.afloat) {
+      this.reset(this.lift + (float - this.lift) * (1 - Math.exp(-dt * RISE)));
+      return;
+    }
     const { floor } = here().room;
     const ground = footing(at, floor + this.lift) - floor;
-    if (this.lift <= ground + TOUCH && this.speed === 0) {
+    if (this.lift <= ground + (ground < 0 ? SLOPE : TOUCH) && this.speed === 0) {
       this.lift += (ground - this.lift) * (1 - Math.exp(-dt * STEP_UP));
       this.from = this.lift;
       return;

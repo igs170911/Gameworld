@@ -1,3 +1,4 @@
+import { bedAt } from '../pond';
 import type { Block, Shelf } from '../terrain';
 import { facing, here, within as measure } from '../terrain';
 
@@ -21,7 +22,7 @@ export function groundAt(at: Point, bottom: number): number {
   if (onTable && bottom > table.under) return table.top;
   const block = shelves.find((b) => within(b, at) && bottom > b.top - LIP);
   if (block) return block.top;
-  return under(at, (top) => bottom > top - LIP)?.top ?? room.floor;
+  return under(at, (top) => bottom > top - LIP)?.top ?? room.floor + bedAt(at);
 }
 
 /** 撞到牆或櫃子側面：推出去、速度反彈。直接改 at 和 speed */

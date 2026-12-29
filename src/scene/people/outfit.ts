@@ -32,7 +32,7 @@ async function cut(id: ClothId): Promise<THREE.SkinnedMesh> {
 
 /** 一個人身上的衣服。每一件都掛在同一副骨架上，所以怎麼動都跟著身體 */
 export class Outfit {
-  private readonly worn = new Map<Slot, THREE.SkinnedMesh>();
+  readonly worn = new Map<Slot, THREE.SkinnedMesh>();
   /** 正要換上的，後按的才算 */
   private readonly wanted = new Map<Slot, ClothId | null>();
 

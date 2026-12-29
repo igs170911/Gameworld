@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bedAt } from '../pond';
 import { keepClear } from '../collide';
 import type { Seating } from '../rider';
 import type { Block, Spot } from '../terrain';
@@ -148,7 +149,10 @@ export class Vehicle implements Seating {
     const [ux, uz] = this.forward;
     const step = this.speed * dt;
     const goal = { x: this.at.x + ux * step, z: this.at.z + uz * step };
-    const clear = this.squeeze(goal);
+    // 開不進水裡：車頭到岸邊就停
+    const nose = this.spec.half[0] * Math.sign(step);
+    const wet = bedAt({ x: goal.x + ux * nose, z: goal.z + uz * nose }) < 0;
+    const clear = wet ? this.at : this.squeeze(goal);
     const blocked = Math.hypot(clear.x - goal.x, clear.z - goal.z);
     this.at = clear;
     if (blocked > Math.abs(step) * 0.5 && step !== 0) {

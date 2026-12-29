@@ -8,6 +8,10 @@ export type Fracas =
       readonly kind:
         'broke' | 'whoosh' | 'bang' | 'alarm' | 'honk' | 'crash' | 'pass' | 'hurt' | 'blocked';
     }
+  | {
+      /** 水聲 */
+      readonly kind: 'splash' | 'paddle';
+    }
   | { readonly kind: 'landed'; readonly stuff: Stuff; readonly loud: number }
   | { readonly kind: 'struck'; readonly seat: Seat; readonly by: 'fist' | 'thing' }
   | { readonly kind: 'shoved' | 'grabbed'; readonly seat: Seat }

@@ -25,12 +25,18 @@ const FLOATING = 0.08;
 /** 跑多快，跳起來才是助跑跳 */
 const SPRINGY = 15;
 
+/** 水多深全身都濕、上岸幾秒才乾 */
+const SOAKED = 9;
+const DRY = 75;
+
 /** 你在這個場景裡的身體：站、蹲、做動作 */
 export class Presence extends Body {
   /** 每踩一步通知一次，和多大聲 */
   onStep: (loud: number) => void = () => undefined;
   /** 從高處跳下來落地 */
   onLand: () => void = () => undefined;
+  /** 身上多濕，0 到 1 */
+  wet = 0;
   /** 正在按快門：這一格從手機看出去 */
   shot: Shot | null = null;
   private readonly tread = new Tread();
@@ -106,7 +112,12 @@ export class Presence extends Body {
     this.drift(dt);
     walker.crouched = performer.posture === 'crouch';
     performer.airborne = walker.fall.airtime > FLOATING;
-    const loud = this.tread.update(walker, dt, performer.busy || performer.airborne);
+    this.bathe(dt, figure);
+    const loud = this.tread.update(
+      walker,
+      dt,
+      performer.busy || performer.airborne || walker.swim.depth > 0,
+    );
     if (loud !== null) this.onStep(loud);
     this.idle(dt, figure);
     this.hanging.clear(rig.head, camera.position);
@@ -115,6 +126,18 @@ export class Presence extends Body {
     if (walker.routine.hold) hangOn(figure, walker.routine.hold);
     figure.face.show({ blink: blinkAt(performance.now() / 1000, 0), smile: 0.2 });
     this.reveal(figure);
+  }
+
+  /** 下水：蹲著、擺著架式都先放掉；泡過的衣服慢慢才會乾 */
+  private bathe(dt: number, figure: Figure): void {
+    const { swim } = this;
+    const { performer } = figure;
+    if (swim.on && !performer.swimming && !performer.down) this.pose('stand');
+    performer.swimming = swim.on ? (swim.under ? 'dive' : 'swim') : null;
+    const was = this.wet;
+    const soaked = Math.min(1, swim.depth / SOAKED);
+    this.wet = Math.max(soaked, this.wet - dt / DRY);
+    if (this.wet !== was) figure.soak(this.wet);
   }
 
   /** 鏡頭貼太近就不畫自己；按快門的那一格換成手機看到的 */
@@ -139,7 +162,7 @@ export class Presence extends Body {
   /** 站著沒事做，自己會動一動 */
   private idle(dt: number, figure: Figure): void {
     const { performer } = figure;
-    const resting = this.rig.walker.speed === 0 && performer.posture === 'stand';
+    const resting = this.rig.walker.speed === 0 && !this.swim.on && performer.posture === 'stand';
     const fidget = this.restless.update(dt, resting && !performer.busy && !this.lifting);
     if (fidget) figure.perform(fidget);
   }

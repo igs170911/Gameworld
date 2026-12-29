@@ -1,3 +1,4 @@
+import { bedAt } from './pond';
 import type { Block, Spot } from './terrain';
 import { facing, here, within } from './terrain';
 
@@ -34,12 +35,15 @@ export function standable({ top, flimsy }: Block): boolean {
 
 /** 腳踩得到的最高的地方：地板、牆頭或車頂。foot 是現在腳的高度 */
 export function footing(spot: Spot, foot: number): number {
-  return here().blocks.reduce((high, block) => {
-    const { top = 0, halfX, halfZ } = block;
-    if (top <= high || top > foot + STEP || !standable(block)) return high;
-    const [along, across] = within(block, spot);
-    return Math.abs(along) < halfX + TOES && Math.abs(across) < halfZ + TOES ? top : high;
-  }, here().room.floor);
+  return here().blocks.reduce(
+    (high, block) => {
+      const { top = 0, halfX, halfZ } = block;
+      if (top <= high || top > foot + STEP || !standable(block)) return high;
+      const [along, across] = within(block, spot);
+      return Math.abs(along) < halfX + TOES && Math.abs(across) < halfZ + TOES ? top : high;
+    },
+    here().room.floor + bedAt(spot),
+  );
 }
 
 interface Body {

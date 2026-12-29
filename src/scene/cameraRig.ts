@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { roomBehind } from './follow';
+import { lookout } from './pond';
 import type { Spot } from './terrain';
 import type { Insets, ViewMode } from './view';
 import { EYE, frameView, radians } from './view';
@@ -211,6 +212,7 @@ export class CameraRig {
     const away = distance * now.zoom * share;
     const far = Math.max(0, roomBehind(start, back, away + skin) - skin * share);
     camera.position.copy(start).addScaledVector(back, far);
+    camera.position.y = Math.max(camera.position.y, lookout(camera.position));
   }
 
   private frame(): void {

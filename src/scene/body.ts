@@ -5,8 +5,9 @@ import { knockback } from './knock';
 import { wallNear } from './lounge';
 import type { Figure } from './people/figure';
 import type { Gesture, Posture } from './people/performer';
-import { keepsSeat } from './people/performer';
+import { isCarried, keepsSeat } from './people/performer';
 import type { Seating } from './rider';
+import type { Swim } from './swim';
 import type { Spot } from './terrain';
 
 /** 被車撞到飛多遠 */
@@ -18,6 +19,21 @@ export class Body extends Afoot {
   protected seating: Seating | null = null;
   /** 正往這裡滑：倒下、靠牆、閃開 */
   private fallen: Spot | null = null;
+
+  /** 在水裡的樣子：多深、是不是在游、有沒有潛下去 */
+  get swim(): Swim {
+    return this.rig.walker.swim;
+  }
+
+  /** 腳比地板高多少 */
+  get lift(): number {
+    return this.rig.walker.lift;
+  }
+
+  /** 離開地面幾秒了 */
+  get falling(): number {
+    return this.rig.walker.fall.airtime;
+  }
 
   /** 正騎著車 */
   get riding(): boolean {
@@ -71,7 +87,7 @@ export class Body extends Afoot {
   /** 做一個動作；正在做別的、或躺在地上就不行 */
   perform(gesture: Gesture): boolean {
     const figure = this.free;
-    if (!figure) return false;
+    if (!figure || (this.swim.on && !isCarried(gesture))) return false;
     if (!keepsSeat(this.posture, gesture)) this.pose('stand');
     figure.perform(gesture);
     if (gesture === 'roll') this.rig.walker.dash(figure.lengthOf('roll') * 0.8);
@@ -108,7 +124,7 @@ export class Body extends Afoot {
 
   /** 舉起手擋；正在忙就不行 */
   shield(): boolean {
-    if (!this.free || this.lifting) return false;
+    if (!this.free || this.lifting || this.swim.on) return false;
     this.pose('block');
     return true;
   }

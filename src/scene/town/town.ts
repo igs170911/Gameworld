@@ -6,12 +6,13 @@ import type { Presence } from '../presence';
 import { Props } from '../props/props';
 import { Scuffle } from '../scuffle';
 import { GATE } from '../sight';
+import { Bathing } from './bathing';
 import { Clutter } from './clutter';
 import { daylight } from './daylight';
 import { Driver } from './driver';
 import { Evening, HAZE } from './evening';
 import { Garage } from './garage';
-import { FLOOR, OUTLOOK, SOLIDS, STREET_GROUND } from './ground';
+import { POND, FLOOR, OUTLOOK, SOLIDS, STREET_GROUND } from './ground';
 import { meet, strollers } from './passersby';
 import { loadPictures } from './pictures';
 import { Roadside } from './roadside';
@@ -91,15 +92,19 @@ async function crowd(me: Presence, { group, street, shadeAt, sky }: Setting) {
     recruit: ({ actor }) => meet(actor.name, sky.reflection),
   });
   await scuffle.gather();
-  group.add(scuffle.group, ...folk.map(({ target }) => target));
-  return { garage, roadside, folk, scuffle };
+  const bathing = new Bathing(me, POND, street.weather);
+  bathing.onNoise = (kind) => {
+    scuffle.onFracas({ kind });
+  };
+  group.add(bathing.group, scuffle.group, ...folk.map(({ target }) => target));
+  return { garage, roadside, folk, scuffle, bathing };
 }
 
 /** 家門外的馬路：從家門口往前走兩百多公尺。人和車都在這裡放上去 */
 export async function openTown(me: Presence): Promise<Outdoors> {
   const place = await setting();
   const { street, sky, evening, group, sun, follow } = place;
-  const { garage, roadside, folk, scuffle } = await crowd(me, place);
+  const { garage, roadside, folk, scuffle, bathing } = await crowd(me, place);
   return {
     ...{ group, sun, scuffle },
     hit: eyes({ street: street.group, folk, garage, roadside }),
@@ -123,6 +128,7 @@ export async function openTown(me: Presence): Promise<Outdoors> {
       sky.dome.position.set(me.at.x, FLOOR, me.at.z);
       follow(me.at);
       roadside.update(dt, scuffle);
+      bathing.update(dt);
       evening.update(garage.vehicles);
     },
   };
