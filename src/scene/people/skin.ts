@@ -62,7 +62,9 @@ export async function clothSkin(
 ): Promise<THREE.MeshStandardMaterial> {
   const [map, normalMap] = await Promise.all([picture(color, true), picture(bumps, false)]);
   const look = { roughness: 0.86, color: WARM, envMap: light, envMapIntensity: FILL };
-  const made = new THREE.MeshStandardMaterial({ ...look, map, normalMap });
+  // 兩面都畫：從領口、褲管看進去是布，不是一個洞
+  const side = THREE.DoubleSide;
+  const made = new THREE.MeshStandardMaterial({ ...look, map, normalMap, side });
   soften(made, BOUNCE.head);
   tailor(made, fabric);
   dimmable(made);

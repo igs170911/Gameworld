@@ -36,7 +36,7 @@ void main() {
   color *= mix(vec3(0.86, 1.0, 1.12), vec3(1.06, 1.0, 0.92), smoothstep(0.02, 0.5, bright));
   vec2 corner = vPlace - 0.5;
   color *= 1.0 - dot(corner, corner) * 0.75;
-  color += (fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012;
+  color += (fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018 * sqrt(max(bright, 0.0));
   gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
 }`;

@@ -23,15 +23,21 @@ const BRIMS: Readonly<Record<string, readonly [number, number]>> = {
 const VERTEX = `
 attribute vec3 along;
 varying vec3 vAlong;
-varying vec3 vHead;`;
+varying vec3 vHead;
+varying vec3 vRound;`;
 
+/** 每一撮歪來歪去，照著算光會一塊白一塊黑；混一點整顆頭順著長的方向進去 */
 const PLACE = `
-vAlong = (modelViewMatrix * vec4(along, 0.0)).xyz;
+vec3 round = normalize(position - vec3(0.0, 1.25, 0.0));
+vec3 flow = round * round.y - vec3(0.0, 1.0, 0.0);
+vAlong = (modelViewMatrix * vec4(mix(along, flow, 0.75), 0.0)).xyz;
+vRound = (modelViewMatrix * vec4(round, 0.0)).xyz;
 vHead = position;`;
 
 const FRAGMENT = `
 varying vec3 vAlong;
 varying vec3 vHead;
+varying vec3 vRound;
 uniform vec2 brim;
 vec3 strand;
 float grain;
@@ -54,7 +60,7 @@ const SHINE = `
 	vec3 halfway = normalize(directLight.direction + geometryViewDir);
 	float lit = saturate(dot(geometryNormal, directLight.direction) * 0.8 + 0.2);
 	float sway = (grain - 0.7) * 0.5;
-	float white = ridge(halfway, 0.12 + sway, 90.0) * 0.06;
+	float white = ridge(halfway, 0.12 + sway, 50.0) * 0.022;
 	vec3 tinted = ridge(halfway, -0.16 + sway, 18.0) * (material.diffuseColor * 0.9 + 0.012);
 	reflectedLight.directSpecular += directLight.color * lit * (white + tinted);
 	reflectedLight.directDiffuse += directLight.color * lit * BRDF_Lambert(material.diffuseColor);`;
@@ -65,7 +71,7 @@ const DULL = 'radiance *= 0.5;';
 /** 頭髮薄薄一片，背面也用正面的方向算光 */
 const FACING = `
 float faceDirection = 1.0;
-vec3 normal = normalize(vNormal);
+vec3 normal = normalize(mix(normalize(vNormal), normalize(vRound), 0.7));
 vec3 nonPerturbedNormal = normal;`;
 
 const LIGHTS = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
