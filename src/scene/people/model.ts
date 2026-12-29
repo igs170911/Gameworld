@@ -53,8 +53,16 @@ function fit(clips: Clips, ratio: number, manner: Files['manner']): Clips {
     });
     return [name, new THREE.AnimationClip(name, clip?.duration, tracks)] as const;
   });
-  return new Map(own);
+  const made = new Map(own);
+  for (const [name, like] of Object.entries(SAME)) {
+    const clip = made.get(like);
+    if (clip) made.set(name, clip);
+  }
+  return made;
 }
+
+/** 喝汽水跟喝茶是同一個動作，只是手上多一罐 */
+const SAME = { soda: 'drink' } as const;
 
 /** 錄動作的人，腰離地多高 */
 const RECORDED_HIPS = 8.95;

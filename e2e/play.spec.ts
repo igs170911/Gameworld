@@ -94,8 +94,17 @@ test('走動時跳、蹲下、做動作，再偷一把瓜子', async ({ page }) 
   await frames(page, 60);
   const talk = page.locator('#talk');
   await page.locator('#act').click();
+  await talk.getByRole('button', { name: '下一頁' }).click();
   await talk.getByRole('button', { name: '揮手' }).click();
   await expect(talk).toBeHidden();
+  // 揮完手再自拍，照片裡真的有畫面
+  const print = page.locator('#photo img');
+  await expect(async () => {
+    if (await talk.isHidden()) await page.locator('#act').click();
+    await talk.getByRole('button', { name: '自拍' }).click();
+    await expect(print).toBeVisible({ timeout: 8000 });
+  }).toPass({ timeout: 60_000 });
+  expect((await print.getAttribute('src'))?.length).toBeGreaterThan(20_000);
   // 點阿舅，人會自己走過去
   const note = page.locator('#note');
   const steal = talk.getByRole('button', { name: '偷拿瓜子' });
@@ -114,8 +123,10 @@ test('拿鞭炮丟出去、揮拳，惹火全家再坐回去打牌', async ({ pa
   await page.locator('#look').click();
   const talk = page.locator('#talk');
   const act = async (name: string): Promise<void> => {
-    await page.locator('#act').click();
-    await talk.getByRole('button', { name }).click();
+    if (await talk.isHidden()) await page.locator('#act').click();
+    const choice = talk.getByRole('button', { name });
+    while (await choice.isHidden()) await talk.getByRole('button', { name: '下一頁' }).click();
+    await choice.click();
   };
   const toss = page.locator('#throw');
   await expect(async () => {

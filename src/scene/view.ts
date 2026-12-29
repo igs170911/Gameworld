@@ -1,3 +1,4 @@
+import type { Posture } from './people/performer';
 /** 坐在位子上時眼睛的位置 */
 export const EYE = [0, 10.5, 9] as const;
 
@@ -51,3 +52,16 @@ export function frameView(mode: ViewMode, size: Size, insets: Insets): Framing {
     spread: Math.min(MAX_SPREAD, Math.max(byHeight, byWidth)),
   };
 }
+
+/** 頭的高度，鏡頭繞著這裡轉。地板在 -7.2 */
+export const HEAD: Record<Posture, number> = {
+  stand: 8.9,
+  guard: 8.9,
+  crouch: 5,
+  rest: 5.4,
+  ground: 1.8,
+  lean: 8.6,
+  cower: 5,
+  down: 3,
+  table: 5.4,
+};

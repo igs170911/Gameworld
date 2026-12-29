@@ -4,6 +4,7 @@ import { here } from '../terrain';
 import { Face } from './face';
 import type { FigureModel } from './model';
 import type { Outfit } from './outfit';
+import { Held } from './held';
 import { Layer } from './layer';
 import type { Cue, Gait, Gesture } from './performer';
 import { Performer } from './performer';
@@ -15,8 +16,8 @@ const TURN = 14;
 const LEAN = { side: 0.0032, most: 0.13, ahead: 0.0016, run: 0.0022, ease: 7 } as const;
 /** 走、跑、蹲著走的腳步對得起來 */
 const STEPS: ReadonlySet<string> = new Set(['walk', 'run', 'sprint', 'sneak']);
-/** 這些關節算下半身 */
-const isLeg = (joint: string): boolean => /^(hips|thigh|shin|foot|toe)/u.test(joint);
+/** 這些關節算下半身；大腿接在腰椎上，所以腰椎也算 */
+const isLeg = (joint: string): boolean => /^(hips|spine$|thigh|shin|foot|toe)/u.test(joint);
 
 /** 腳底下那一圈淡淡的影子 */
 function blob(): THREE.Mesh {
@@ -62,6 +63,7 @@ export class Figure {
   private readonly mixer: THREE.AnimationMixer;
   private readonly legs: Layer;
   private readonly torso: Layer;
+  private readonly held: Held;
   private steps = '';
   private speed = 0;
   private readonly raised: readonly { bone: THREE.Object3D; turn: THREE.Quaternion }[];
@@ -75,12 +77,17 @@ export class Figure {
     this.group.add(model.body, this.shade);
     this.face = new Face(model.body, model.meshes);
     this.hand = model.body.getObjectByName('finger20R');
+    this.held = new Held(model.body.getObjectByName('handR'));
     this.raised = this.findArms();
+    for (const { material } of model.meshes)
+      if (material instanceof THREE.MeshStandardMaterial && material.envMap)
+        this.held.lightBy(material.envMap);
   }
 
   /** 換一個地方，反射的光也要換 */
   lightBy(surroundings: THREE.Texture): void {
     this.model.outfit.lightBy(surroundings);
+    this.held.lightBy(surroundings);
     for (const { material } of this.model.meshes)
       if (material instanceof THREE.MeshStandardMaterial) material.envMap = surroundings;
   }
@@ -88,6 +95,11 @@ export class Figure {
   /** 身上的衣服 */
   get outfit(): Outfit {
     return this.model.outfit;
+  }
+
+  /** 手上的東西先收起來，下一格再拿出來 */
+  stow(): void {
+    this.held.show(null);
   }
 
   /** 這個動作多長 */
@@ -105,6 +117,7 @@ export class Figure {
     const { group, performer } = this;
     performer.update(dt);
     group.position.set(place.at.x, here().room.floor + (place.lift ?? 0), place.at.z);
+    this.held.show(performer.doing);
     this.shade.visible = performer.posture !== 'table';
     this.swing(place, dt);
     this.follow(performer.cue(place.speed, place.gait));

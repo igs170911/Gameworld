@@ -1,70 +1,19 @@
-import type { Gesture } from '../scene/people/performer';
-import type { Stage } from '../scene/stage';
 import { find } from '../ui/dom';
 import type { Sound } from '../ui/sound';
-import { choice, closeTalk, showTalk } from '../ui/talkMenu';
-import type { Brawl } from './brawl';
-import type { Deeds } from './deeds';
 import type { Driving } from './driving';
-import type { Pranks } from './pranks';
+import type { Repertoire } from './repertoire';
+import { toggleRepertoire } from './repertoire';
 import type { Roam } from './roam';
-import type { Wardrobe } from './wardrobe';
 
-const SHOWS: readonly { readonly label: string; readonly gesture: Gesture }[] = [
-  { label: '揮手', gesture: 'wave' },
-  { label: '跳舞', gesture: 'dance' },
-  { label: '大笑', gesture: 'laugh' },
-  { label: '歡呼', gesture: 'cheer' },
-  { label: '拍手', gesture: 'clap' },
-  { label: '聳肩', gesture: 'shrug' },
-  { label: '罵人', gesture: 'scold' },
-  { label: '抓頭', gesture: 'scratch' },
-  { label: '東張西望', gesture: 'look' },
-  { label: '伸懶腰', gesture: 'stretch' },
-  { label: '撿東西', gesture: 'pick' },
-];
 /** 跳起來多久以後落地 */
 const AIRBORNE = 850;
 /** 跑這麼快的時候按蹲，是撲倒翻滾 */
 const TEARING = 26;
 
-interface World {
-  readonly stage: Stage;
+interface World extends Repertoire {
   readonly sound: Sound;
   readonly roam: Roam;
-  readonly deeds: Deeds;
-  readonly brawl: Brawl;
-  readonly pranks: Pranks;
-  readonly wardrobe: Wardrobe;
   readonly driving: Driving;
-}
-
-/** 「動作」按下去的選單 */
-function openMenu({ stage, deeds, brawl, pranks, wardrobe }: World): void {
-  if (!find('talk').hidden) {
-    closeTalk();
-    return;
-  }
-  const shows = SHOWS.map(({ label, gesture }) => {
-    return choice(label, () => {
-      deeds.perform(gesture);
-    });
-  });
-  const wild = [
-    choice('放鞭炮', () => {
-      pranks.crackers();
-    }),
-    choice('掀桌', () => {
-      pranks.flip();
-    }),
-    choice('投降', () => {
-      brawl.surrender();
-    }),
-  ];
-  // 外面沒有牌桌可以掀，家人也不在
-  showTalk('做動作', [...wardrobe.quick(), ...shows, ...(stage.outing.out ? [] : wild)], {
-    close: closeTalk,
-  });
 }
 
 /** 站著是跳，面前有牆就翻過去、爬上去；蹲著是翻滾 */
@@ -92,7 +41,7 @@ function duck({ stage: { me } }: World): void {
 const ACTS: Readonly<Record<string, (world: World) => void>> = {
   jump,
   crouch: duck,
-  act: openMenu,
+  act: toggleRepertoire,
   dash: ({ stage: { me } }) => {
     me.breath.sprinting = !me.breath.sprinting;
   },

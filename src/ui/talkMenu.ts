@@ -7,21 +7,23 @@ export interface TalkChoice {
 interface Controls {
   /** 還有下一頁才有 */
   readonly more?: () => void;
+  /** 「下一頁」的字；沒寫就是跟人聊天 */
+  readonly next?: string;
   readonly close: () => void;
 }
 
 export function showTalk(
   title: string,
   choices: readonly TalkChoice[],
-  { more, close }: Controls,
+  { more, next, close }: Controls,
 ): void {
   const node = find('talk');
   const list = choices.map(({ label, choose }) => button(label, 'btn', choose));
   node.replaceChildren(
     make('header', {}, [
       make('b', { text: title }),
-      ...(more ? [button('換話題', 'quiet', more)] : []),
-      button(more ? '不聊了' : '算了', 'quiet', close),
+      ...(more ? [button(next ?? '換話題', 'quiet', more)] : []),
+      button(more && !next ? '不聊了' : '算了', 'quiet', close),
     ]),
     make('div', { className: 'choices' }, list),
   );

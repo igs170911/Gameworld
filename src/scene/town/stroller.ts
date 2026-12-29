@@ -14,7 +14,7 @@ const GREETING = { near: 26, wait: 4, again: 25 } as const;
 /** 走到路的兩頭，休息幾秒再走回來 */
 const BREAK = { least: 3, more: 6 } as const;
 /** 停下來時會做的小動作 */
-const PAUSES: readonly Gesture[] = ['stretch', 'look', 'scratch', 'shift', 'look'];
+const PAUSES: readonly Gesture[] = ['text', 'look', 'phone', 'stretch', 'scratch', 'soda', 'shift'];
 /** 逃跑的時候一次跑幾個點 */
 const LEAP = 4;
 /** 太遠就不畫 */

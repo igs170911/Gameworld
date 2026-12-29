@@ -699,6 +699,38 @@ label span {
   pointer-events: none;
 }
 
+#flash {
+  position: fixed;
+  z-index: 5;
+  background: #fff;
+  inset: 0;
+  pointer-events: none;
+}
+
+#photo {
+  position: fixed;
+  z-index: 4;
+  top: 120px;
+  right: 14px;
+  width: min(34vw, 190px);
+  margin: 0;
+  padding: 7px 7px 4px;
+  background: #fbf7ec;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 45%);
+  color: var(--ink);
+  font-size: 13px;
+  text-align: center;
+  transform: rotate(3deg);
+}
+
+#photo img {
+  display: block;
+  width: 100%;
+  max-height: 40vh;
+  object-fit: cover;
+  -webkit-touch-callout: default;
+}
+
 .roaming.my-turn #look {
   background: var(--gold);
   color: var(--ink);

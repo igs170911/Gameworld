@@ -10,18 +10,8 @@ import type { Spot } from './terrain';
 import { here } from './terrain';
 import type { Wish } from './stride';
 import { speedFor, Stride } from './stride';
-import { EYE } from './view';
+import { EYE, HEAD } from './view';
 
-/** 頭的高度，鏡頭繞著這裡轉。地板在 -7.2 */
-const HEAD: Record<Posture, number> = {
-  stand: 8.9,
-  guard: 8.9,
-  crouch: 5,
-  rest: 5.4,
-  cower: 5,
-  down: 3,
-  table: 5.4,
-};
 /** 翻滾、衝刺每秒多快 */
 const DASH = 23;
 /** 站起來會往後退到椅子後面 */

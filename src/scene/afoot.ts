@@ -5,6 +5,15 @@ import type { Actor } from './cast';
 import { isBehind } from './nearby';
 import type { Spot } from './terrain';
 
+/** 手伸得到多遠 */
+export const REACH = 6.5;
+/** 畫面上某個位置的東西，和它在房間的哪裡 */
+export interface Aim {
+  readonly part: string;
+  readonly x: number;
+  readonly z: number;
+}
+
 /** 你的腳：在哪裡、往哪走、還有多少力氣 */
 export class Afoot {
   constructor(protected readonly rig: CameraRig) {}
@@ -60,5 +69,27 @@ export class Afoot {
   /** 站在這個人背後 */
   behind(actor: Actor): boolean {
     return isBehind(actor, this.at);
+  }
+
+  /** 走去摸得到的地方。已經在旁邊就回傳 false */
+  approach({ part, x, z }: Aim): boolean {
+    const { walker } = this.rig;
+    if (part !== 'floor') {
+      walker.turnTo({ x, z });
+      if (Math.hypot(x - walker.at.x, z - walker.at.z) < REACH) return false;
+    }
+    walker.walkTo({ x, z });
+    return true;
+  }
+
+  /** 轉過來面對鏡頭，換衣服才看得到正面 */
+  showFront(): void {
+    const { x, z } = this.rig.camera.position;
+    this.rig.walker.turnTo({ x, z });
+  }
+
+  /** 鏡頭看的方向 */
+  get gaze(): THREE.Vector3 {
+    return this.rig.camera.getWorldDirection(new THREE.Vector3());
   }
 }

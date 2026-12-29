@@ -6,6 +6,8 @@ import type { Home } from './home';
 import type { Look } from './people/clothes';
 import type { Outfit } from './people/outfit';
 import type { Gesture, Posture } from './people/performer';
+import { keepsSeat, LOUNGING } from './people/performer';
+import { wallNear } from './lounge';
 import { Restless } from './people/restless';
 import type { Seating } from './rider';
 import { hangOn, sitOn } from './rider';
@@ -14,9 +16,9 @@ import { glide, roomToFall } from './collide';
 import { Figure } from './people/figure';
 import { Hanging } from './hanging';
 import { Tread } from './tread';
+import type { Shot } from './viewfinder';
+import { lookThrough } from './viewfinder';
 
-/** 手伸得到多遠 */
-export const REACH = 6.5;
 /** 鏡頭貼到頭上時就不畫自己，不然會看到頭的裡面 */
 const TOO_CLOSE = 4.5;
 /** 動作最後留一點時間接下一個 */
@@ -28,19 +30,14 @@ const FLOATING = 0.08;
 /** 跑多快，跳起來才是助跑跳 */
 const SPRINGY = 15;
 
-/** 畫面上某個位置的東西，和它在房間的哪裡 */
-export interface Aim {
-  readonly part: string;
-  readonly x: number;
-  readonly z: number;
-}
-
 /** 你在這個場景裡的身體：站、蹲、做動作 */
 export class Presence extends Afoot {
   /** 每踩一步通知一次，和多大聲 */
   onStep: (loud: number) => void = () => undefined;
   /** 從高處跳下來落地 */
   onLand: () => void = () => undefined;
+  /** 正在按快門：這一格從手機看出去 */
+  shot: Shot | null = null;
   private readonly tread = new Tread();
   private readonly restless = new Restless(Math.random);
   private fallen: Spot | null = null;
@@ -86,12 +83,6 @@ export class Presence extends Afoot {
     return this.figure?.outfit ?? null;
   }
 
-  /** 轉過來面對鏡頭，換衣服才看得到正面 */
-  showFront(): void {
-    const { x, z } = this.rig.camera.position;
-    this.rig.walker.turnTo({ x, z });
-  }
-
   /** 正騎著車 */
   get riding(): boolean {
     return this.seating !== null;
@@ -123,11 +114,6 @@ export class Presence extends Afoot {
     return this.figure?.hand;
   }
 
-  /** 鏡頭看的方向 */
-  get gaze(): THREE.Vector3 {
-    return this.rig.camera.getWorldDirection(new THREE.Vector3());
-  }
-
   /** 正用兩手把東西舉過頭 */
   get lifting(): boolean {
     return this.figure?.lifting ?? false;
@@ -137,11 +123,18 @@ export class Presence extends Afoot {
     if (this.figure) this.figure.lifting = lifting;
   }
 
+  /** 閒著的身體；正在做別的、騎車或躺在地上就沒有 */
+  private get free(): Figure | null {
+    const { figure } = this;
+    const { busy = true, down = true } = figure?.performer ?? {};
+    return this.seating || busy || down ? null : figure;
+  }
+
   /** 做一個動作；正在做別的、或躺在地上就不行 */
   perform(gesture: Gesture): boolean {
-    const { figure } = this;
-    if (!figure || this.seating || figure.performer.busy || figure.performer.down) return false;
-    this.pose('stand');
+    const figure = this.free;
+    if (!figure) return false;
+    if (!keepsSeat(this.posture, gesture)) this.pose('stand');
     figure.perform(gesture);
     if (gesture === 'roll') this.rig.walker.dash(figure.lengthOf('roll') * 0.8);
     return true;
@@ -149,8 +142,8 @@ export class Presence extends Afoot {
 
   /** 往前跳：面前有牆就翻過去、爬上去，在跑就助跑跳 */
   leap(): boolean {
-    const { figure, rig } = this;
-    if (!figure || this.seating || figure.performer.busy || figure.performer.down) return false;
+    const { free, rig } = this;
+    if (!free) return false;
     if (rig.walker.scramble()) return true;
     return this.perform(rig.walker.speed > SPRINGY ? 'leap' : 'jump');
   }
@@ -169,6 +162,7 @@ export class Presence extends Afoot {
   }
 
   pose(posture: Posture): void {
+    if (posture === 'stand' || posture === 'crouch') this.fallen = null;
     if (this.figure) this.figure.performer.posture = posture;
     this.rig.walker.pose(posture);
   }
@@ -182,7 +176,6 @@ export class Presence extends Afoot {
 
   /** 從地上爬起來 */
   recover(): void {
-    this.fallen = null;
     this.pose('stand');
     this.figure?.perform('getUp');
   }
@@ -192,14 +185,16 @@ export class Presence extends Afoot {
     this.pose('rest');
   }
 
-  /** 走去摸得到的地方。已經在旁邊就回傳 false */
-  approach({ part, x, z }: Aim): boolean {
+  /** 直接坐在地上，或找最近的牆靠著；附近沒有牆就回 false */
+  lounge(how: 'ground' | 'lean'): boolean {
     const { walker } = this.rig;
-    if (part !== 'floor') {
-      walker.turnTo({ x, z });
-      if (Math.hypot(x - walker.at.x, z - walker.at.z) < REACH) return false;
-    }
-    walker.walkTo({ x, z });
+    const wall = how === 'lean' ? wallNear(walker.at) : null;
+    const { free } = this;
+    if (!free || (how === 'lean' && !wall)) return false;
+    this.pose(how);
+    if (how === 'ground') free.perform('settle');
+    this.fallen = wall;
+    if (wall) walker.heading = wall.heading;
     return true;
   }
 
@@ -209,7 +204,7 @@ export class Presence extends Afoot {
     const { performer } = figure;
     const { walker, camera } = rig;
     rig.frozen = performer.planted;
-    if (performer.posture === 'rest' && walker.speed > 0) this.pose('stand');
+    if (LOUNGING.has(performer.posture) && walker.speed > 0) this.rouse(figure);
     if (this.fallen) walker.at = glide(walker.at, this.fallen, dt);
     walker.crouched = performer.posture === 'crouch';
     performer.airborne = walker.fall.airtime > FLOATING;
@@ -221,10 +216,33 @@ export class Presence extends Afoot {
     if (this.seating) sitOn(figure, this.seating);
     if (walker.routine.hold) hangOn(figure, walker.routine.hold);
     figure.face.show({ blink: blinkAt(performance.now() / 1000, 0), smile: 0.2 });
+    this.reveal(figure);
+  }
+
+  /** 鏡頭貼太近就不畫自己；按快門的那一格換成手機看到的 */
+  private reveal(figure: Figure): void {
+    const { walker, camera } = this.rig;
     if (this.seating) return;
     const { x, z } = walker.at;
     figure.group.visible =
       camera.position.distanceTo(new THREE.Vector3(x, walker.head, z)) > TOO_CLOSE;
+    if (this.shot) this.snap(this.shot, figure);
+  }
+
+  /** 這一格從手機看出去；手機自己不會入鏡 */
+  private snap(shot: Shot, figure: Figure): void {
+    const { walker, camera } = this.rig;
+    figure.stow();
+    figure.group.visible = shot === 'selfie';
+    const head = new THREE.Vector3(walker.at.x, walker.head, walker.at.z);
+    lookThrough(camera, shot, { head, heading: figure.group.rotation.y });
+  }
+
+  /** 不坐了、不靠了，站起來走 */
+  private rouse(figure: Figure): void {
+    const low = figure.performer.posture === 'ground';
+    this.pose('stand');
+    if (low) figure.perform('rise');
   }
 
   /** 站著沒事做，自己會動一動 */

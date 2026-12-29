@@ -1,6 +1,9 @@
 import type { Seat } from '../rules/types';
 import type { Gesture } from '../scene/people/performer';
+import type { Shot } from '../scene/viewfinder';
+import { find } from '../ui/dom';
 import { showNote } from '../ui/note';
+import { takePhoto } from '../ui/snapshot';
 import type { Brawl, World } from './brawl';
 import { someone, speak } from './chatter';
 import { attempt } from './mischief';
@@ -14,6 +17,14 @@ const COOL_DOWN = 60_000;
 const NOTICE = 7000;
 /** 揮手多近的人看得到、多久後揮回來、停下來幾秒 */
 const HAIL = { near: 90, delay: 700, wait: 3 } as const;
+
+/** 按下快門是開始動作以後多久 */
+const SHUTTER: Record<Shot, number> = { selfie: 2000, photo: 2600 };
+const isShot = (gesture: Gesture): gesture is Shot => gesture in SHUTTER;
+/** 自己做自己的，家人不會特別說什麼 */
+const QUIET: ReadonlySet<Gesture> = new Set([
+  ...(['drink', 'soda', 'smoke', 'phone', 'text', 'nod', 'refuse'] as const),
+]);
 
 interface Mischief extends World {
   readonly brawl: Brawl;
@@ -69,10 +80,32 @@ export class Deeds {
 
   /** 跳舞、揮手這些，家人會有反應 */
   perform(gesture: Gesture): void {
-    if (!this.world.stage.me.perform(gesture)) return;
+    const { me } = this.world.stage;
+    if (!me.perform(gesture)) return;
     if (gesture === 'wave') this.greet();
-    if (gesture !== 'drink')
+    if (me.posture === 'stand' && isShot(gesture)) this.aim(gesture);
+    if (isShot(gesture)) this.shoot(gesture);
+    if (!QUIET.has(gesture))
       this.world.family.chat([speak(someone(Math.random), 'show', Math.random)]);
+  }
+
+  /** 自拍轉過來才拍得到臉，拍照轉向畫面看的地方 */
+  private aim(shot: Shot): void {
+    const { me } = this.world.stage;
+    if (shot === 'selfie') me.showFront();
+    else me.turnTo({ x: me.at.x + me.gaze.x, z: me.at.z + me.gaze.z });
+  }
+
+  /** 過一下按快門：喀嚓、閃光、照片跑出來 */
+  private shoot(shot: Shot): void {
+    const { stage, sound } = this.world;
+    window.setTimeout(() => {
+      sound.make('shutter');
+      stage.me.shot = shot;
+      takePhoto(find('scene') as HTMLCanvasElement, () => {
+        stage.me.shot = null;
+      });
+    }, SHUTTER[shot]);
   }
 
   /** 跟附近的人揮手，他會揮回來 */

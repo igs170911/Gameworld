@@ -68,7 +68,7 @@ const ROUGH = {
   pass: 'car_pass',
 } as const satisfies Record<string, Recorded>;
 export type Noise =
-  keyof typeof PLAIN | keyof typeof ROUGH | 'draw' | 'ring' | 'boom' | 'door' | 'bell';
+  keyof typeof PLAIN | keyof typeof ROUGH | 'draw' | 'ring' | 'boom' | 'door' | 'bell' | 'shutter';
 
 const isRough = (noise: Noise): noise is keyof typeof ROUGH => noise in ROUGH;
 const isPlain = (noise: Noise): noise is keyof typeof PLAIN => noise in PLAIN;
@@ -146,6 +146,7 @@ export class Sound {
     else if (isRough(noise)) this.record(ROUGH[noise], 1);
     else if (noise === 'draw') this.draw();
     else if (noise === 'door') this.record('creak', 0.8);
+    else if (noise === 'shutter') for (const at of [0, 0.09]) this.noise(at, 0.04, 5200, 0.5);
     else if (noise === 'bell')
       this.tones([0, 0.09, 0.32, 0.41].map((at) => ({ pitch: 2350, at, length: 0.3 })));
     else if (noise === 'boom') for (const at of [0.1, 1.7, 3.3]) this.noise(at, 0.7, 180, 0.7);

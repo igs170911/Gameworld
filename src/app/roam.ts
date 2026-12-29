@@ -1,4 +1,4 @@
-import type { Aim } from '../scene/presence';
+import type { Aim } from '../scene/afoot';
 import type { Stage, Tap } from '../scene/stage';
 import { propOf } from '../scene/props/catalog';
 import { GATE } from '../scene/sight';

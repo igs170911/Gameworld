@@ -1,5 +1,6 @@
 export type Gait = 'walk' | 'run' | 'sprint' | 'sneak';
-export type Posture = 'stand' | 'crouch' | 'rest' | 'guard' | 'cower' | 'down' | 'table';
+export type Posture =
+  'stand' | 'crouch' | 'rest' | 'ground' | 'lean' | 'guard' | 'cower' | 'down' | 'table';
 /** 坐在牌桌邊的小動作 */
 export type Fidget =
   | 'tableEase'
@@ -31,6 +32,20 @@ export type Gesture =
   | 'throw'
   | 'reach'
   | 'drink'
+  | 'soda'
+  | 'smoke'
+  | 'phone'
+  | 'text'
+  | 'photo'
+  | 'selfie'
+  | 'salute'
+  | 'thumb'
+  | 'nod'
+  | 'refuse'
+  | 'groove'
+  | 'silly'
+  | 'settle'
+  | 'rise'
   | 'stretch'
   | 'dance'
   | 'wave'
@@ -62,9 +77,13 @@ const ON_THE_MOVE: ReadonlySet<Gesture> = new Set([
 /** 這些只用到上半身，走起來腳照走 */
 const CARRIED: ReadonlySet<Gesture> = new Set([
   ...(['wave', 'laugh', 'cheer', 'clap', 'shrug', 'talk', 'scold', 'drink', 'scratch'] as const),
+  ...(['soda', 'smoke', 'phone', 'text', 'photo', 'selfie', 'salute', 'thumb'] as const),
+  ...(['nod', 'refuse'] as const),
 ]);
 /** 這些一走動就不做了 */
-const IDLING: ReadonlySet<Gesture> = new Set(['dance', 'stretch', 'look', 'shift', 'land']);
+const IDLING: ReadonlySet<Gesture> = new Set([
+  ...(['dance', 'groove', 'silly', 'stretch', 'look', 'shift', 'land'] as const),
+]);
 /** 其他的要站好才能做 */
 const isPlanted = (name: Gesture): boolean =>
   !ON_THE_MOVE.has(name) && !CARRIED.has(name) && !IDLING.has(name);
@@ -73,13 +92,22 @@ const HOLDS: Record<Posture, string> = {
   stand: 'idle',
   crouch: 'crouch',
   rest: 'sit',
+  ground: 'ground',
+  lean: 'lean',
   guard: 'guard',
   cower: 'cower',
   down: 'fall',
   table: 'table',
 };
 /** 這些姿勢不會動 */
-const FIXED: ReadonlySet<Posture> = new Set(['rest', 'cower', 'down', 'table']);
+const FIXED: ReadonlySet<Posture> = new Set([
+  ...(['rest', 'ground', 'lean', 'cower', 'down', 'table'] as const),
+]);
+/** 坐著、靠著休息，一走動就站起來 */
+export const LOUNGING: ReadonlySet<Posture> = new Set(['rest', 'ground', 'lean']);
+/** 坐著、靠著也能做：只有上半身在動 */
+export const keepsSeat = (posture: Posture, gesture: Gesture): boolean =>
+  LOUNGING.has(posture) && CARRIED.has(gesture);
 const STILL = 0.6;
 
 export interface Cue {
@@ -137,6 +165,13 @@ export class Performer {
     if (this.gesture && IDLING.has(this.gesture.name)) this.gesture = null;
   }
 
+  /** 坐著、靠著的時候只有上半身做 */
+  private act(doing: Gesture): Cue {
+    const { posture } = this;
+    if (!keepsSeat(posture, doing)) return { clip: doing, rate: 1, once: true };
+    return { clip: HOLDS[posture], rate: 1, once: false, upper: doing };
+  }
+
   /** speed 是現在實際移動多快 */
   cue(speed: number, gait: Gait): Cue {
     const { posture } = this;
@@ -144,7 +179,7 @@ export class Performer {
     const moving = speed > STILL && !FIXED.has(posture);
     if (moving) this.stopIdling();
     const doing = this.doing;
-    if (doing && !(moving && CARRIED.has(doing))) return { clip: doing, rate: 1, once: true };
+    if (doing && !(moving && CARRIED.has(doing))) return this.act(doing);
     if (moving) {
       const steps = { clip: gait, rate: speed / RECORDED[gait], once: false };
       return doing ? { ...steps, upper: doing } : steps;
