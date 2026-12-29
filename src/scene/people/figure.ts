@@ -1,13 +1,22 @@
 import * as THREE from 'three';
+import { turnBetween } from '../stride';
 import { here } from '../terrain';
 import { Face } from './face';
 import type { FigureModel } from './model';
 import type { Outfit } from './outfit';
+import { Layer } from './layer';
 import type { Cue, Gait, Gesture } from './performer';
 import { Performer } from './performer';
 
+/** 動作快做完就開始接下一個 */
 const FADE = 0.22;
-const TURN = 11;
+const TURN = 14;
+/** 轉彎時身體往裡面傾、起跑往前傾、煞住往後仰 */
+const LEAN = { side: 0.0032, most: 0.13, ahead: 0.0016, run: 0.0022, ease: 7 } as const;
+/** 走、跑、蹲著走的腳步對得起來 */
+const STEPS: ReadonlySet<string> = new Set(['walk', 'run', 'sneak']);
+/** 這些關節算下半身 */
+const isLeg = (joint: string): boolean => /^(hips|thigh|shin|foot|toe)/u.test(joint);
 
 /** 腳底下那一圈淡淡的影子 */
 function blob(): THREE.Mesh {
@@ -49,13 +58,18 @@ export class Figure {
   /** 右手指根，拿東西的時候跟著 */
   readonly hand: THREE.Object3D | undefined;
   private readonly mixer: THREE.AnimationMixer;
-  private playing: THREE.AnimationAction | null = null;
-  private clip = '';
+  private readonly legs: Layer;
+  private readonly torso: Layer;
+  private steps = '';
+  private speed = 0;
   private readonly raised: readonly { bone: THREE.Object3D; turn: THREE.Quaternion }[];
   private readonly shade = blob();
 
   constructor(private readonly model: FigureModel) {
     this.mixer = new THREE.AnimationMixer(model.body);
+    this.legs = new Layer(this.mixer, model.clips, isLeg);
+    this.torso = new Layer(this.mixer, model.clips, (joint) => !isLeg(joint));
+    this.group.rotation.order = 'YXZ';
     this.group.add(model.body, this.shade);
     this.face = new Face(model.body, model.meshes);
     this.hand = model.body.getObjectByName('finger20R');
@@ -80,7 +94,8 @@ export class Figure {
   }
 
   perform(name: Gesture): void {
-    this.clip = '';
+    this.legs.restart();
+    this.torso.restart();
     this.performer.perform(name, Math.max(0.1, this.lengthOf(name) - FADE));
   }
 
@@ -89,9 +104,10 @@ export class Figure {
     performer.update(dt);
     group.position.set(place.at.x, here().room.floor, place.at.z);
     this.shade.visible = performer.posture !== 'table';
-    const turn = place.heading - group.rotation.y;
-    group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * TURN));
+    this.swing(place, dt);
     this.follow(performer.cue(place.speed, place.gait));
+    this.legs.blend(dt);
+    this.torso.blend(dt);
     this.mixer.update(dt);
     if (!this.lifting) return;
     for (const { bone, turn: up } of this.raised) bone.quaternion.copy(up);
@@ -106,20 +122,26 @@ export class Figure {
     });
   }
 
-  private follow({ clip, rate, once }: Cue): void {
-    if (clip !== this.clip) this.start(clip, once);
-    if (this.playing) this.playing.timeScale = rate;
+  /** 轉身，還有身體跟著傾：靜止的時候慢慢站直 */
+  private swing({ heading, speed }: Whereabouts, dt: number): void {
+    const { rotation } = this.group;
+    if (dt <= 0) return;
+    const turn = turnBetween(rotation.y, heading) * (1 - Math.exp(-dt * TURN));
+    const gain = THREE.MathUtils.clamp((speed - this.speed) / dt, -60, 60);
+    const clamp = (n: number): number => THREE.MathUtils.clamp(n, -LEAN.most, LEAN.most);
+    const ease = 1 - Math.exp(-dt * LEAN.ease);
+    this.speed = speed;
+    rotation.y += turn;
+    rotation.z += (clamp((-turn / dt) * speed * LEAN.side) - rotation.z) * ease;
+    rotation.x += (clamp(gain * LEAN.ahead + speed * LEAN.run) - rotation.x) * ease;
   }
 
-  private start(name: string, once: boolean): void {
-    const clip = this.model.clips.get(name);
-    if (!clip) return;
-    const next = this.mixer.clipAction(clip);
-    next.reset().setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
-    next.clampWhenFinished = true;
-    if (this.playing && this.playing !== next) next.crossFadeFrom(this.playing, FADE, false);
-    next.play();
-    this.playing = next;
-    this.clip = name;
+  private follow(cue: Cue): void {
+    const { legs, torso } = this;
+    const onwards = STEPS.has(cue.clip) && STEPS.has(this.steps);
+    this.steps = cue.clip;
+    legs.follow(cue, onwards ? legs.phase : 0);
+    if (cue.upper) torso.follow({ clip: cue.upper, rate: 1, once: true }, 0);
+    else torso.follow(cue, STEPS.has(cue.clip) ? legs.phase : 0);
   }
 }

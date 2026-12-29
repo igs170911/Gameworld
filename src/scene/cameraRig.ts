@@ -3,7 +3,7 @@ import { roomBehind } from './follow';
 import type { Spot } from './terrain';
 import type { Insets, ViewMode } from './view';
 import { EYE, frameView, radians } from './view';
-import type { Mount } from './walker';
+import { Trail } from './trail';
 import { Walker } from './walker';
 
 const NONE: Insets = { top: 0, bottom: 0 };
@@ -23,8 +23,12 @@ const RISE = 1.4;
 const PACE = { rising: 2.8, walking: 7 } as const;
 /** 坐沙發時鏡頭在前面，看得到自己 */
 const SOFA_YAW = radians(62);
-/** 鏡頭多快轉到車子後面 */
-const TRAIL = 1.6;
+/** 手在拖的時候鏡頭跟得緊一點，才不會覺得慢半拍 */
+const GRIP = 22;
+/** 鏡頭能拉近、拉遠幾倍 */
+const ZOOM = { near: 0.55, far: 1.8 } as const;
+/** 跑起來視野變寬一點，比較有速度感 */
+const RUSH = { wider: 0.1, full: 23 } as const;
 /** 走動時鏡頭離頭多遠、往右肩偏多少 */
 const BEHIND = { distance: 15, shoulder: 2.4, skin: 0.4 } as const;
 /** 背後沒地方退的時候，鏡頭升高、往下看，自己的背才不會擋住半個畫面 */
@@ -44,6 +48,10 @@ export class CameraRig {
   private yaw = 0;
   private tilt = 0;
   private push = { ahead: 0, aside: 0 };
+  private readonly trail = new Trail();
+  private zoomed = 1;
+  /** 手還在拖，剩幾秒 */
+  private dragging = 0;
   /** 正在站起來或坐下：慢慢來，不要瞬間移動 */
   private rising = 0;
   private readonly now = {
@@ -51,6 +59,7 @@ export class CameraRig {
     pitch: this.framing.pitch,
     spread: this.framing.spread,
     behind: 0,
+    zoom: 1,
     /** 背後有多擠，0 是很空 */
     tight: 0,
     head: new THREE.Vector3(...EYE),
@@ -129,18 +138,29 @@ export class CameraRig {
     const clamp = THREE.MathUtils.clamp;
     this.yaw = clamp(this.yaw + dx * perPixel, -side, side);
     this.tilt = clamp(this.tilt + dy * perPixel, -down, up);
+    this.trail.touch();
+    this.dragging = 0.12;
+  }
+
+  /** 兩指捏、滾輪：拉近拉遠 */
+  zoom(times: number): void {
+    this.zoomed = THREE.MathUtils.clamp(this.zoomed * times, ZOOM.near, ZOOM.far);
   }
 
   update(dt: number): void {
     const { now, framing, camera, walker } = this;
     if (this.mode === 'walk' && !this.frozen)
       walker.step(this.push.ahead, this.push.aside, now.yaw, dt);
-    if (walker.mount) this.trail(walker.mount, dt);
+    if (this.mode === 'walk') this.settle(dt);
     this.rising = Math.max(0, this.rising - dt);
     const ease = 1 - Math.exp(-dt * (this.rising > 0 ? PACE.rising : PACE.walking));
-    now.yaw += (this.yaw - now.yaw) * ease;
-    now.pitch += (framing.pitch + this.tilt - now.pitch) * ease;
-    now.spread += (framing.spread - now.spread) * ease;
+    this.dragging = Math.max(0, this.dragging - dt);
+    const turn = this.dragging > 0 ? 1 - Math.exp(-dt * GRIP) : ease;
+    now.yaw += (this.yaw - now.yaw) * turn;
+    now.pitch += (framing.pitch + this.tilt - now.pitch) * turn;
+    const rush = 1 + (RUSH.wider * Math.min(RUSH.full, walker.speed)) / RUSH.full;
+    now.spread += (framing.spread * rush - now.spread) * ease * 0.6;
+    now.zoom += (this.zoomed - now.zoom) * ease;
     now.head.lerp(new THREE.Vector3(walker.at.x, walker.head, walker.at.z), ease);
     now.behind += ((this.mode === 'walk' ? 1 : 0) - now.behind) * ease;
     camera.rotation.set(now.pitch, now.yaw, 0);
@@ -152,10 +172,16 @@ export class CameraRig {
     camera.updateMatrixWorld();
   }
 
-  /** 騎車、開車時鏡頭慢慢轉到車子後面 */
-  private trail({ heading }: Mount, dt: number): void {
-    const turn = heading - Math.PI - this.yaw;
-    this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * TRAIL));
+  /** 走著走著、騎著騎著，鏡頭自己慢慢轉到後面 */
+  private settle(dt: number): void {
+    const { heading, speed, mount } = this.walker;
+    const { turn, keep } = this.trail.follow(
+      this.yaw,
+      { heading, speed, riding: mount !== null },
+      dt,
+    );
+    this.yaw += turn;
+    this.tilt *= keep;
   }
 
   /** 頭現在在哪：家人會看著這裡 */
@@ -182,7 +208,8 @@ export class CameraRig {
     const aside = roomBehind(now.head, right, shoulder * share);
     const start = now.head.clone().addScaledVector(right, aside);
     start.y += roomBehind(start, UP, CROWDED.lift * now.tight);
-    const far = Math.max(0, roomBehind(start, back, distance * share + skin) - skin * share);
+    const away = distance * now.zoom * share;
+    const far = Math.max(0, roomBehind(start, back, away + skin) - skin * share);
     camera.position.copy(start).addScaledVector(back, far);
   }
 

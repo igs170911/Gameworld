@@ -12,31 +12,56 @@ const KEYS: Readonly<Record<string, readonly [number, number]>> = {
 };
 
 /** 鍵盤平常用走的 */
-const STROLL = 0.7;
+const STROLL = 0.8;
+
+/** 推超過這麼多就會跑，圓鈕換個顏色 */
+const RUNNING = 0.86;
+
+/** 手指放下去的地方就是中心；推太遠，中心跟著走，往回推馬上有反應 */
+export class Pad {
+  private centre = { x: 0, y: 0 };
+
+  constructor(private readonly radius: number) {}
+
+  start(x: number, y: number): void {
+    this.centre = { x, y };
+  }
+
+  /** 手指在這裡，往旁邊和往下推了多少，-1 到 1 */
+  push(x: number, y: number): { x: number; y: number } {
+    const [dx, dy] = [x - this.centre.x, y - this.centre.y];
+    const far = Math.hypot(dx, dy);
+    if (far <= this.radius) return { x: dx / this.radius, y: dy / this.radius };
+    const over = 1 - this.radius / far;
+    this.centre = { x: this.centre.x + dx * over, y: this.centre.y + dy * over };
+    return { x: dx / far, y: dy / far };
+  }
+}
 
 /** 走路用的搖桿；電腦可以用方向鍵或 WASD。回報往前和往右多少，-1 到 1 */
 export function wireStick(onSteer: (ahead: number, aside: number) => void): void {
   const stick = find('stick');
   const knob = find('knob');
-  const point = (event: PointerEvent): void => {
-    const box = stick.getBoundingClientRect();
-    const radius = box.width / 2;
-    const x = (event.clientX - box.left) / radius - 1;
-    const y = (event.clientY - box.top) / radius - 1;
-    const length = Math.max(1, Math.hypot(x, y));
-    knob.style.transform = `translate(${(x / length) * radius * 0.6}px, ${(y / length) * radius * 0.6}px)`;
-    onSteer(-y / length, x / length);
+  let pad = new Pad(1);
+  const show = (x: number, y: number): void => {
+    const reach = stick.clientWidth * 0.32;
+    knob.style.transform = `translate(${x * reach}px, ${y * reach}px)`;
+    stick.classList.toggle('fast', Math.hypot(x, y) > RUNNING);
+    onSteer(-y, x);
   };
   const release = (): void => {
-    knob.style.transform = '';
-    onSteer(0, 0);
+    show(0, 0);
   };
   stick.addEventListener('pointerdown', (event) => {
     stick.setPointerCapture(event.pointerId);
-    point(event);
+    pad = new Pad(stick.clientWidth * 0.42);
+    pad.start(event.clientX, event.clientY);
+    show(0, 0);
   });
   stick.addEventListener('pointermove', (event) => {
-    if (stick.hasPointerCapture(event.pointerId)) point(event);
+    if (!stick.hasPointerCapture(event.pointerId)) return;
+    const { x, y } = pad.push(event.clientX, event.clientY);
+    show(x, y);
   });
   stick.addEventListener('pointerup', release);
   stick.addEventListener('pointercancel', release);
@@ -65,5 +90,10 @@ function wireKeys(onSteer: (ahead: number, aside: number) => void): void {
     fast = event.shiftKey;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (held.delete(key) || held.size > 0) report();
+  });
+  // 切到別的視窗就收不到放開，不要一直走
+  window.addEventListener('blur', () => {
+    held.clear();
+    report();
   });
 }

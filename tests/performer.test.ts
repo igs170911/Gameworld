@@ -48,4 +48,16 @@ describe('角色該播哪個動作', () => {
     expect(performer.busy).toBe(false);
     expect(performer.planted).toBe(false);
   });
+
+  it('邊走邊揮手：腳照走、手照揮；跳舞一走動就停', () => {
+    const performer = new Performer();
+    performer.perform('wave', 2);
+    expect(performer.cue(0, 'walk').clip).toBe('wave');
+    expect(performer.cue(9, 'walk')).toMatchObject({ clip: 'walk', upper: 'wave', once: false });
+    expect(performer.planted).toBe(false);
+    performer.perform('dance', 5);
+    expect(performer.cue(0, 'walk').clip).toBe('dance');
+    expect(performer.cue(9, 'walk').upper).toBeUndefined();
+    expect(performer.busy).toBe(false);
+  });
 });

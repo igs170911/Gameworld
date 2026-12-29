@@ -116,6 +116,11 @@ export class Stage {
     this.rig.setMode(mode);
   }
 
+  /** 鏡頭拉近、拉遠幾倍 */
+  zoom(times: number): void {
+    this.rig.zoom(times);
+  }
+
   drag(dx: number, dy: number): void {
     this.rig.drag(dx, dy);
   }

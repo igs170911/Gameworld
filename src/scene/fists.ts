@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import type { Folk } from './folk';
 import type { Spot } from './terrain';
+import { here } from './terrain';
 
 /** 拳腳打得到多遠、多偏 */
 const REACH = 4.6;
 const WIDTH = 0.9;
+/** 腳踢得到地上的東西：多近、多快才踢得動、多高以下 */
+const FOOT = { near: 2.3, fast: 9, high: 4 } as const;
 
 export interface Fighter {
   readonly at: Spot;
@@ -41,6 +44,19 @@ export function thingAhead(me: Fighter, things: readonly THREE.Mesh[]): THREE.Me
     const size = mesh.geometry.boundingSphere?.radius ?? 0;
     return offTarget(me, mesh.position, Math.min(2.5, size));
   });
+}
+
+/** 跑過去腳邊剛好有的東西 */
+export function underfoot(
+  { at, speed }: { readonly at: Spot; readonly speed: number },
+  things: readonly THREE.Mesh[],
+): THREE.Mesh | null {
+  if (speed < FOOT.fast) return null;
+  const { floor } = here().room;
+  const close = things.find(({ position: { x, y, z } }) => {
+    return y < floor + FOOT.high && Math.hypot(x - at.x, z - at.z) < FOOT.near;
+  });
+  return close ?? null;
 }
 
 /** 你面對的方向，稍微往上 */

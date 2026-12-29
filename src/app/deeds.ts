@@ -12,6 +12,8 @@ const FAMILY: readonly Seat[] = [1, 2, 3];
 const COOL_DOWN = 60_000;
 /** 被偷的人過多久才發現 */
 const NOTICE = 7000;
+/** 揮手多近的人看得到、多久後揮回來、停下來幾秒 */
+const HAIL = { near: 90, delay: 700, wait: 3 } as const;
 
 interface Mischief extends World {
   readonly brawl: Brawl;
@@ -65,8 +67,22 @@ export class Deeds {
   /** 跳舞、揮手這些，家人會有反應 */
   perform(gesture: Gesture): void {
     if (!this.world.stage.me.perform(gesture)) return;
+    if (gesture === 'wave') this.greet();
     if (gesture !== 'drink')
       this.world.family.chat([speak(someone(Math.random), 'show', Math.random)]);
+  }
+
+  /** 跟附近的人揮手，他會揮回來 */
+  private greet(): void {
+    const { me, scuffle } = this.world.stage;
+    if (!this.world.stage.outing.out) return;
+    for (const folk of scuffle.folk) {
+      if (Math.hypot(folk.at.x - me.at.x, folk.at.z - me.at.z) > HAIL.near) continue;
+      window.setTimeout(() => {
+        folk.attend(HAIL.wait);
+        folk.gesture('wave');
+      }, HAIL.delay);
+    }
   }
 
   private heat(): number {

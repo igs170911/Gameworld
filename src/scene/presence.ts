@@ -7,6 +7,7 @@ import { isBehind } from './nearby';
 import type { Look } from './people/clothes';
 import type { Outfit } from './people/outfit';
 import type { Gesture, Posture } from './people/performer';
+import { Restless } from './people/restless';
 import type { Seating } from './rider';
 import { sitOn } from './rider';
 import type { Spot } from './terrain';
@@ -19,8 +20,8 @@ export const REACH = 6.5;
 const TOO_CLOSE = 4.5;
 /** 一步多長，踩下去多大聲 */
 const STEP = {
-  walk: { length: 7, loud: 0.35 },
-  run: { length: 11, loud: 0.6 },
+  walk: { length: 7.5, loud: 0.35 },
+  run: { length: 10.8, loud: 0.6 },
   sneak: { length: 5, loud: 0.08 },
 } as const;
 /** 掛在半空中、會擋住鏡頭的東西 */
@@ -38,6 +39,7 @@ export class Presence {
   /** 每踩一步通知一次，和多大聲 */
   onStep: (loud: number) => void = () => undefined;
   private stride = 0;
+  private readonly restless = new Restless(Math.random);
   private fallen: Spot | null = null;
   private seating: Seating | null = null;
   private figure: Figure | null = null;
@@ -112,6 +114,11 @@ export class Presence {
 
   get at(): Spot {
     return this.rig.walker.at;
+  }
+
+  /** 現在每秒走多快 */
+  get speed(): number {
+    return this.rig.walker.speed;
   }
 
   get heading(): number {
@@ -211,6 +218,7 @@ export class Presence {
     if (this.fallen) walker.at = glide(walker.at, this.fallen, dt);
     walker.crouched = performer.posture === 'crouch';
     this.tread(dt);
+    this.idle(dt, figure);
     this.clearSight();
     figure.update(walker, dt);
     if (this.seating) sitOn(figure, this.seating);
@@ -219,6 +227,14 @@ export class Presence {
     const { x, z } = walker.at;
     figure.group.visible =
       camera.position.distanceTo(new THREE.Vector3(x, walker.head, z)) > TOO_CLOSE;
+  }
+
+  /** 站著沒事做，自己會動一動 */
+  private idle(dt: number, figure: Figure): void {
+    const { performer } = figure;
+    const resting = this.rig.walker.speed === 0 && performer.posture === 'stand';
+    const fidget = this.restless.update(dt, resting && !performer.busy && !this.lifting);
+    if (fidget) figure.perform(fidget);
   }
 
   private tread(dt: number): void {

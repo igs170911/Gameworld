@@ -27,7 +27,7 @@ export function openSky(
   picture: THREE.Texture,
   { haze, dusk }: Pick<Weather, 'haze' | 'dusk'>,
 ): { dome: THREE.Mesh; reflection: THREE.Texture } {
-  picture.wrapS = THREE.MirroredRepeatWrapping;
+  picture.wrapS = THREE.RepeatWrapping;
   const dome = new THREE.SphereGeometry(FAR, 48, 20, 0, Math.PI * 2, 0, Math.PI * (0.5 + BELOW));
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -38,8 +38,7 @@ export function openSky(
 varying vec2 vPicture;
 varying float vHigh;
 void main() {
-  // 一圈放兩次，左右對稱，接得起來
-  vPicture = vec2(uv.x * 2.0, uv.y);
+  vPicture = uv;
   vHigh = normalize(position).y;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,

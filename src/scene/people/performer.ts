@@ -28,6 +28,13 @@ export type Gesture =
   | 'stretch'
   | 'dance'
   | 'wave'
+  | 'look'
+  | 'shift'
+  | 'scratch'
+  | 'clap'
+  | 'shrug'
+  | 'talk'
+  | 'scold'
   | 'laugh'
   | 'cheer'
   | 'punch'
@@ -41,9 +48,18 @@ export type Gesture =
 
 /** 錄的時候每秒走多遠；播快一點或慢一點，腳才不會在地上滑 */
 const RECORDED: Record<Gait, number> = { walk: 13.7, run: 28.7, sneak: 7.9 };
-export const PACE: Record<Gait, number> = { walk: 10.5, run: 19, sneak: 5.5 };
-/** 這些動作可以邊走邊做，其他的要站好 */
+export const PACE: Record<Gait, number> = { walk: 12, run: 23, sneak: 6.5 };
+/** 這些動作整個身體邊走邊做 */
 const ON_THE_MOVE: ReadonlySet<Gesture> = new Set(['jump', 'roll']);
+/** 這些只用到上半身，走起來腳照走 */
+const CARRIED: ReadonlySet<Gesture> = new Set([
+  ...(['wave', 'laugh', 'cheer', 'clap', 'shrug', 'talk', 'scold', 'drink', 'scratch'] as const),
+]);
+/** 這些一走動就不做了 */
+const IDLING: ReadonlySet<Gesture> = new Set(['dance', 'stretch', 'look', 'shift']);
+/** 其他的要站好才能做 */
+const isPlanted = (name: Gesture): boolean =>
+  !ON_THE_MOVE.has(name) && !CARRIED.has(name) && !IDLING.has(name);
 /** 站著不走的時候播什麼；倒地只播一次，停在最後一格 */
 const HOLDS: Record<Posture, string> = {
   stand: 'idle',
@@ -62,6 +78,8 @@ export interface Cue {
   readonly clip: string;
   readonly rate: number;
   readonly once: boolean;
+  /** 上半身另外做的動作 */
+  readonly upper?: Gesture;
 }
 
 /** 決定角色現在該播哪個動作。沒有畫面，可以直接測試 */
@@ -77,7 +95,7 @@ export class Performer {
 
   /** 正在做要站好的動作，不能走 */
   get planted(): boolean {
-    return this.down || (this.gesture !== null && !ON_THE_MOVE.has(this.gesture.name));
+    return this.down || (this.gesture !== null && isPlanted(this.gesture.name));
   }
 
   get down(): boolean {
@@ -101,10 +119,15 @@ export class Performer {
 
   /** speed 是現在實際移動多快 */
   cue(speed: number, gait: Gait): Cue {
-    if (this.gesture) return { clip: this.gesture.name, rate: 1, once: true };
     const { posture } = this;
-    if (speed > STILL && !FIXED.has(posture))
-      return { clip: gait, rate: speed / RECORDED[gait], once: false };
+    const moving = speed > STILL && !FIXED.has(posture);
+    if (moving && this.gesture && IDLING.has(this.gesture.name)) this.gesture = null;
+    const doing = this.doing;
+    if (doing && !(moving && CARRIED.has(doing))) return { clip: doing, rate: 1, once: true };
+    if (moving) {
+      const steps = { clip: gait, rate: speed / RECORDED[gait], once: false };
+      return doing ? { ...steps, upper: doing } : steps;
+    }
     return { clip: HOLDS[posture], rate: 1, once: posture === 'down' };
   }
 }

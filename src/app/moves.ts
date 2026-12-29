@@ -11,8 +11,15 @@ import type { Roam } from './roam';
 import type { Wardrobe } from './wardrobe';
 
 const SHOWS: readonly { readonly label: string; readonly gesture: Gesture }[] = [
-  { label: '跳舞', gesture: 'dance' },
   { label: '揮手', gesture: 'wave' },
+  { label: '跳舞', gesture: 'dance' },
+  { label: '大笑', gesture: 'laugh' },
+  { label: '歡呼', gesture: 'cheer' },
+  { label: '拍手', gesture: 'clap' },
+  { label: '聳肩', gesture: 'shrug' },
+  { label: '罵人', gesture: 'scold' },
+  { label: '抓頭', gesture: 'scratch' },
+  { label: '東張西望', gesture: 'look' },
   { label: '伸懶腰', gesture: 'stretch' },
   { label: '撿東西', gesture: 'pick' },
 ];

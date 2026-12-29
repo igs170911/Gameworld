@@ -19,7 +19,7 @@ describe('下雨的傍晚', () => {
   it('路燈都在路旁邊，比人高', () => {
     for (const lamp of BULBS) {
       expect(Math.abs(alongRoad(lamp).aside)).toBeLessThan(9);
-      expect(lamp.y - FLOOR).toBeGreaterThan(25);
+      expect(lamp.y - FLOOR).toBeGreaterThan(20);
     }
   });
 

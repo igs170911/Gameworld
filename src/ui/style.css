@@ -540,11 +540,24 @@ label span {
   display: grid;
 }
 
+/* 摸得到的範圍比看到的大，不用低頭找 */
+#stick::before {
+  position: absolute;
+  inset: -34px -44px -28px -22px;
+  content: '';
+}
+
+#stick.fast {
+  --knob: var(--gold);
+
+  border-color: var(--gold);
+}
+
 #knob {
   width: 54px;
   height: 54px;
   border-radius: 50%;
-  background: var(--paper);
+  background: var(--knob, var(--paper));
   pointer-events: none;
 }
 

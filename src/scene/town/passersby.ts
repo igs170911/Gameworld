@@ -26,9 +26,9 @@ interface Passerby {
 
 /** 街上的人。座位號碼接在家人後面，名牌和台詞用同一套 */
 const PEOPLE: readonly Passerby[] = [
-  { who: 'farmer', seat: 4, nature: 'brave', from: 12, to: 110, aside: -5.1, start: 24 },
-  { who: 'auntie', seat: 5, nature: 'timid', from: -26, to: 70, aside: 5, start: 13 },
-  { who: 'student', seat: 6, nature: 'brave', from: 60, to: 250, aside: -5.1, start: 70 },
+  { who: 'farmer', seat: 4, nature: 'brave', from: 12, to: 110, aside: -4, start: 24 },
+  { who: 'auntie', seat: 5, nature: 'timid', from: -26, to: 70, aside: 4.35, start: 13 },
+  { who: 'student', seat: 6, nature: 'brave', from: 60, to: 250, aside: -4, start: 70 },
 ];
 
 export function strollers(random: () => number): readonly Stroller[] {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Seat } from '../rules/types';
 import type { Agenda } from '../street/agenda';
 import type { Outburst } from '../street/temper';
-import { forward, personAhead, thingAhead } from './fists';
+import { forward, personAhead, thingAhead, underfoot } from './fists';
 import type { Actor } from './cast';
 import type { Folk } from './folk';
 import type { Hands } from './hands';
@@ -40,6 +40,8 @@ const RELEASE = 0.7;
 const FIST_FORCE = 30;
 const THROW = { ahead: 42, up: 12 } as const;
 const STRETCH = 4.4;
+/** 跑過去踢到東西多大力、隔多久才再踢 */
+const SHOVE = { force: 1.1, rest: 0.4 } as const;
 
 /** 一個地方的人和東西 */
 interface Crew {
@@ -69,6 +71,7 @@ export class Scuffle {
   private readonly agenda: Agenda;
   private readonly recruit: Crew['recruit'];
   private combo = 0;
+  private kicked = 0;
 
   constructor({ me, folk, props, hands, agenda, stock, recruit }: Crew) {
     this.me = me;
@@ -142,6 +145,7 @@ export class Scuffle {
   update(dt: number, time: number): void {
     this.agenda.update(dt);
     this.hands.update();
+    this.shove(dt);
     for (const mishap of this.props.update(dt, this.targets())) this.report(mishap);
     for (const folk of this.folk) {
       const what = folk.update(dt, time, { at: this.me.at, over: this.over });
@@ -182,6 +186,17 @@ export class Scuffle {
     }
     this.props.push(thing.name, forward(me).multiplyScalar(FIST_FORCE * power), ME);
     this.onFracas({ kind: 'landed', stuff: this.props.specOf(thing.name).stuff, loud: 0.8 });
+  }
+
+  /** 跑過去撞到三角錐、椅子，會被踢開 */
+  private shove(dt: number): void {
+    const { me } = this;
+    this.kicked -= dt;
+    const thing = this.kicked > 0 || me.riding ? null : underfoot(me, this.stock.loose());
+    if (!thing) return;
+    this.kicked = SHOVE.rest;
+    this.props.push(thing.name, forward(me, 0.25).multiplyScalar(me.speed * SHOVE.force), ME);
+    this.onFracas({ kind: 'landed', stuff: this.props.specOf(thing.name).stuff, loud: 0.5 });
   }
 
   /** 車子開過去，壓到的東西都撞飛 */

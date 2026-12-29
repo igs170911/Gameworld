@@ -15,6 +15,8 @@ export const HARD = 28;
 /** 煞車和放開油門時減速多快，跟加速比 */
 const BRAKE = 2.6;
 const COAST = 0.45;
+/** 龍頭跟手跟得多快 */
+const STEER = 7;
 /** 被踢了晃多久 */
 const SHAKE = 0.7;
 /** 防盜器叫多久 */
@@ -35,6 +37,8 @@ export class Vehicle implements Seating {
   /** 撞到東西時通知，多大力 */
   onCrash: (speed: number) => void = () => undefined;
   private lean = 0;
+  /** 龍頭現在轉多少；跟著手慢慢轉過去，不會一下打到底 */
+  private wheel = 0;
   private shaking = 0;
   private wailing = 0;
   /** 你正在開 */
@@ -112,7 +116,7 @@ export class Vehicle implements Seating {
   /** 騎上去、下來 */
   occupy(ridden: boolean): void {
     this.ridden = ridden;
-    this.speed = 0;
+    this.speed = this.wheel = 0;
     this.show();
   }
 
@@ -124,8 +128,9 @@ export class Vehicle implements Seating {
     const change = pull * (braking ? BRAKE : ahead === 0 ? COAST : 1) * dt;
     this.speed += THREE.MathUtils.clamp(goal - this.speed, -change, change);
     const grip = THREE.MathUtils.clamp(this.speed / 22, -1, 1);
-    this.heading -= aside * turn * grip * dt;
-    this.lean += (aside * grip * this.spec.lean - this.lean) * (1 - Math.exp(-dt * 6));
+    this.wheel += (aside - this.wheel) * (1 - Math.exp(-dt * STEER));
+    this.heading -= this.wheel * turn * grip * dt;
+    this.lean += (this.wheel * grip * this.spec.lean - this.lean) * (1 - Math.exp(-dt * 6));
     this.roll(dt);
   }
 

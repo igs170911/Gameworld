@@ -84,17 +84,17 @@ interface Parking {
 
 /** 路邊停了哪些車 */
 export const PARKED: readonly Parking[] = [
-  { kind: 'scooter', ahead: -4.2, aside: -6.1, turn: -1.52, tint: '#5a7fa8' },
-  { kind: 'scooter', ahead: -5.5, aside: -6, turn: -1.6, tint: '#c23b30' },
-  { kind: 'scooter', ahead: 9.9, aside: 8.6, turn: -1.55, tint: '#ffffff' },
-  { kind: 'sedan', ahead: 9.6, aside: -6.6, turn: 0.02, tint: '#ffffff' },
-  { kind: 'pickup', ahead: 20, aside: 13, turn: -1.5, tint: '#ffffff' },
-  { kind: 'bicycle', ahead: 23.6, aside: 10, turn: -1.4, tint: '#ffffff' },
-  { kind: 'sedan', ahead: 60.6, aside: -13, turn: 1.7, tint: '#7d8a94' },
+  { kind: 'scooter', ahead: -2.1, aside: -4.95, turn: -1.5, tint: '#c23b30' },
+  { kind: 'scooter', ahead: 0.3, aside: -5.05, turn: 0.35, tint: '#8f959b' },
+  { kind: 'sedan', ahead: 13.2, aside: -4.85, turn: 0.02, tint: '#ffffff' },
+  { kind: 'sedan', ahead: 9.6, aside: -10.4, turn: 3.1, tint: '#17181c' },
+  { kind: 'bicycle', ahead: 21.2, aside: 6.4, turn: -1.4, tint: '#ffffff' },
+  { kind: 'sedan', ahead: 25.8, aside: 12.4, turn: 1.9, tint: '#8c2f2a' },
+  { kind: 'sedan', ahead: 54.5, aside: 4.45, turn: 0, tint: '#4a5562' },
   // 小廟旁邊那台放很久的老機車
   { kind: 'scooter', ahead: 68.3, aside: -6.9, turn: -1.05, tint: '#3f7f86', worn: 1 },
-  { kind: 'scooter', ahead: 231, aside: 6.6, turn: -1.4, tint: '#d9a13a', worn: 0.45 },
-  { kind: 'scooter', ahead: 245.6, aside: 7.4, turn: -1.6, tint: '#ffffff' },
-  { kind: 'scooter', ahead: 256, aside: -7.6, turn: 1.5, tint: '#6d8f6a', worn: 0.7 },
-  { kind: 'sedan', ahead: 249, aside: 7, turn: 3.1, tint: '#8c2f2a' },
+  { kind: 'scooter', ahead: 188.3, aside: 4.95, turn: -1.2, tint: '#9c2a2e', worn: 0.45 },
+  { kind: 'scooter', ahead: 251.8, aside: -7.4, turn: 1.5, tint: '#5a7fa8' },
+  { kind: 'scooter', ahead: 255, aside: -7.6, turn: 1.5, tint: '#6d8f6a', worn: 0.7 },
+  { kind: 'pickup', ahead: 286.8, aside: -5.3, turn: 0.03, tint: '#ffffff' },
 ];

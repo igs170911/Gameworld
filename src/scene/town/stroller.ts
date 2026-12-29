@@ -7,14 +7,14 @@ import type { Gesture } from '../people/performer';
 import type { Spot } from '../terrain';
 
 /** 平常走多快、離下一點多近就算到了 */
-const PACE = 9.5;
+const PACE = 11;
 const CLOSE = 3;
 /** 你走到多近，他會停下來看你；看多久、隔多久才再停 */
 const GREETING = { near: 26, wait: 4, again: 25 } as const;
 /** 走到路的兩頭，休息幾秒再走回來 */
 const BREAK = { least: 3, more: 6 } as const;
 /** 停下來時會做的小動作 */
-const PAUSES: readonly Gesture[] = ['stretch', 'wave', 'reach'];
+const PAUSES: readonly Gesture[] = ['stretch', 'look', 'scratch', 'shift', 'look'];
 /** 逃跑的時候一次跑幾個點 */
 const LEAP = 4;
 /** 太遠就不畫 */
@@ -64,8 +64,12 @@ export class Stroller extends Folk {
     if (phase === 'leaving') this.spot = this.route[this.nearest()] ?? this.at;
   }
 
-  /** 停下來的時候才做動作，不然會邊走邊滑 */
+  /** 說話時比手畫腳；停下來休息才做別的動作 */
   protected override fidget(dt: number, figure: Figure): void {
+    if (this.actor.talking && !figure.performer.busy) {
+      figure.perform(this.random() < 0.6 ? 'talk' : 'shrug');
+      return;
+    }
     if (this.breath <= 0 || this.breath - dt > 1.5 || figure.performer.busy) return;
     const pick = PAUSES[Math.floor(this.random() * PAUSES.length)];
     if (pick && this.random() < dt) figure.perform(pick);
@@ -100,6 +104,7 @@ export class Stroller extends Folk {
     if (this.greeted <= 0 && this.gapTo(foe) < GREETING.near) {
       this.greeted = GREETING.again;
       this.attend(GREETING.wait);
+      this.gesture('wave');
       return;
     }
     if (this.breath > 0) return;

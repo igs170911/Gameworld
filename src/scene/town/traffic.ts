@@ -6,7 +6,7 @@ import type { Vehicle } from './vehicle';
 /** 從哪裡開進來、開到哪裡消失（沿路公尺） */
 const ENDS = { from: -70, to: 330 } as const;
 /** 靠右走，離路中線幾公尺 */
-const LANE = 2.4;
+const LANE = 1.8;
 const SPEED = 92;
 const PULL = { go: 30, stop: 110 } as const;
 /** 前面多少公尺內有人就煞車；左右幾公尺算在路上 */

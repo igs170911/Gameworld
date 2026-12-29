@@ -20,7 +20,7 @@ const HOME = 0.7;
 const TALL = 14;
 /** 沒在看誰的時候，眼睛看著桌上的牌 */
 const CARDS = { x: 0, y: 0.5, z: 0.5 };
-const SPEED: Record<Nature, number> = { brave: 12.5, thrower: 7, timid: 14 };
+const SPEED: Record<Nature, number> = { brave: 16, thrower: 9, timid: 18 };
 
 export interface Pose {
   readonly posture?: Posture;
@@ -186,7 +186,7 @@ export class Folk {
     // 坐下、站起來是滑過去的，不要播走路
     const sliding = this.phase === 'rising' || this.phase === 'sitting';
     this.speed = sliding || dt === 0 ? 0 : Math.hypot(this.at.x - x, this.at.z - z) / dt;
-    this.gait = this.speed > 10 ? 'run' : 'walk';
+    this.gait = this.speed > 14.5 ? 'run' : 'walk';
   }
 
   protected step(dt: number, foe: Opponent): void {

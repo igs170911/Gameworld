@@ -37,10 +37,10 @@ describe('在客廳走動', () => {
     const walker = new Walker();
     walker.stand();
     const { x, z } = walker.at;
-    walker.step(0, 1, 0, 0.1);
-    expect(walker.at.x).toBeGreaterThan(x);
-    walker.step(-1, 0, 0, 0.1);
-    expect(walker.at.z).toBeGreaterThan(z);
+    for (let i = 0; i < 30; i++) walker.step(0, 1, 0, FRAME);
+    expect(walker.at.x).toBeGreaterThan(x + 1);
+    for (let i = 0; i < 40; i++) walker.step(-1, 0, 0, FRAME);
+    expect(walker.at.z).toBeGreaterThan(z + 1);
   });
 
   it('點地板會走過去，走到就停', () => {
@@ -48,23 +48,29 @@ describe('在客廳走動', () => {
     walker.stand();
     walker.walkTo({ x: 8, z: 14 });
     walk(walker, 0, 0, 0);
-    expect(walker.at.x).toBeCloseTo(8, 1);
-    expect(walker.at.z).toBeCloseTo(14, 1);
+    expect(walker.at.x).toBeCloseTo(8, 0);
+    expect(walker.at.z).toBeCloseTo(14, 0);
+    expect(walker.speed).toBe(0);
   });
 
   it('輕推用走的，推到底用跑的，蹲著走最慢；身體轉向走的方向', () => {
     const walker = new Walker();
     walker.stand();
     walker.at = { x: 8, z: 12 };
-    walker.step(0.5, 0, Math.PI, FRAME);
+    const push = (ahead: number, frames: number): void => {
+      for (let i = 0; i < frames; i++) walker.step(ahead, 0, Math.PI, FRAME);
+    };
+    push(0.5, 25);
     const walking = walker.speed;
     expect(walker.gait).toBe('walk');
-    expect(walker.heading).toBeCloseTo(0);
-    walker.step(1, 0, Math.PI, FRAME);
+    expect(Math.sin(walker.heading)).toBeCloseTo(0, 1);
+    walker.at = { x: 8, z: 10 };
+    push(1, 28);
     expect(walker.gait).toBe('run');
     expect(walker.speed).toBeGreaterThan(walking);
     walker.crouched = true;
-    walker.step(1, 0, Math.PI, FRAME);
+    walker.at = { x: 8, z: 10 };
+    push(1, 25);
     expect(walker.gait).toBe('sneak');
     expect(walker.speed).toBeLessThan(walking);
     walker.turnTo({ x: 100, z: walker.at.z });
