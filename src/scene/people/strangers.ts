@@ -26,32 +26,40 @@ export const STRANGERS: Readonly<Record<Stranger, Files>> = {
   farmer: {
     model: farmer,
     look: { top: 'farmer_shirt', bottom: 'farmer_pants', shoes: 'farmer_shoes', hat: 'straw_hat' },
-    skins: { head: [farmerHead, farmerHeadBumps], opacity: [farmerHair] },
-    hair: { locks: farmerLocks, color: '#cfcac2' },
+    real: {
+      skins: { head: [farmerHead, farmerHeadBumps], opacity: [farmerHair] },
+      hair: { locks: farmerLocks, color: '#cfcac2' },
+    },
     manner: 'm',
     scale: 0.92,
   },
   auntie: {
     model: auntie,
     look: { top: 'auntie_cardigan', bottom: 'auntie_pants', shoes: 'auntie_shoes', hat: null },
-    skins: { head: [auntieHead, auntieHeadBumps], opacity: [auntieHair] },
-    hair: { locks: auntieLocks, color: '#2b1d1a' },
+    real: {
+      skins: { head: [auntieHead, auntieHeadBumps], opacity: [auntieHair] },
+      hair: { locks: auntieLocks, color: '#2b1d1a' },
+    },
     manner: 'f',
     scale: 0.9,
   },
   student: {
     model: student,
     look: { top: 'hoodie', bottom: 'jeans', shoes: 'canvas_shoes', hat: null },
-    skins: { head: [studentHead, studentHeadBumps], opacity: [studentHair] },
-    hair: { locks: studentLocks, color: '#1d1815' },
+    real: {
+      skins: { head: [studentHead, studentHeadBumps], opacity: [studentHair] },
+      hair: { locks: studentLocks, color: '#1d1815' },
+    },
     manner: 'm',
     scale: 0.96,
   },
   driver: {
     model: driver,
     look: { top: 'uncle_polo', bottom: 'uncle_jeans', shoes: 'uncle_shoes', hat: null },
-    skins: { head: [driverHead, driverHeadBumps], opacity: [driverHair] },
-    hair: { locks: driverLocks, color: '#1f1a17' },
+    real: {
+      skins: { head: [driverHead, driverHeadBumps], opacity: [driverHair] },
+      hair: { locks: driverLocks, color: '#1f1a17' },
+    },
     manner: 'm',
     scale: 0.95,
   },

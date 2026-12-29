@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ClothId, Look, Slot } from './clothes';
 import { CLOTHES } from './clothes';
+import { draw } from './drawn/drawn';
 import type { Wig } from './hair';
 import { isSkinned, openModel } from './open';
 import { clothSkin } from './skin';
@@ -38,7 +39,7 @@ export class Outfit {
   constructor(
     private readonly body: THREE.Object3D,
     private light: THREE.Texture,
-    private readonly wig: Wig,
+    private readonly wig: Wig | null,
   ) {}
 
   /** 從頭到腳穿好 */
@@ -56,7 +57,7 @@ export class Outfit {
     this.wanted.set(slot, id);
     const mesh = id === null ? null : await this.sew(id);
     if (this.wanted.get(slot) !== id) return;
-    if (slot === 'hat') this.wig.tuck(id);
+    if (slot === 'hat') this.wig?.tuck(id);
     const old = this.worn.get(slot);
     if (mesh) {
       this.worn.set(slot, mesh);
@@ -76,13 +77,18 @@ export class Outfit {
   /** 把衣服的骨頭換成這個人的骨頭 */
   private async sew(id: ClothId): Promise<THREE.SkinnedMesh> {
     const urls = [SKINS[`${FOLDER}${id}.webp`], SKINS[`${FOLDER}${id}_n.webp`]] as const;
+    // 沒有貼圖的就是動漫風的，顏色在模型裡
     const [mesh, material] = await Promise.all([
       cut(id),
-      clothSkin(urls, CLOTHES[id].fabric, this.light),
+      urls[0] === undefined ? null : clothSkin(urls, CLOTHES[id].fabric, this.light),
     ]);
     const { bones, boneInverses } = mesh.skeleton;
     const mine = bones.map(({ name }) => this.body.getObjectByName(name) as THREE.Bone);
     mesh.bind(new THREE.Skeleton(mine, boneInverses), mesh.bindMatrix);
+    if (!material) {
+      draw(mesh, this.light);
+      return mesh;
+    }
     mesh.material = material;
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;

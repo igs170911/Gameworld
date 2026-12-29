@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Look } from './clothes';
 import type { Hair } from './hair';
+import { draw } from './drawn/drawn';
 import { Wig } from './hair';
 import { isSkinned, openModel } from './open';
 import { Outfit } from './outfit';
@@ -10,8 +11,8 @@ import { dress } from './skin';
 /** 一個人要用到的檔案 */
 export interface Files {
   readonly model: string;
-  readonly skins: Skins;
-  readonly hair: Hair;
+  /** 寫實的人才有貼圖和一根一根的頭髮；動漫風的都在模型裡 */
+  readonly real?: { readonly skins: Skins; readonly hair: Hair };
   /** 一開始穿什麼 */
   readonly look: Look;
   /** 用男生還是女生錄的站姿、坐姿 */
@@ -65,13 +66,15 @@ export async function loadFigure(files: Files, light: THREE.Texture): Promise<Fi
   scene.traverse((node) => {
     if (isSkinned(node)) meshes.push(node);
   });
-  const wig = new Wig(files.hair, light);
+  const { real } = files;
+  const wig = real ? new Wig(real.hair, light) : null;
   const outfit = new Outfit(scene, light, wig);
-  await Promise.all([dress(meshes, files.skins, light), outfit.dress(files.look)]);
-  scene.getObjectByName('head')?.add(wig.root);
+  if (!real) for (const mesh of meshes) draw(mesh, light);
+  await Promise.all([real && dress(meshes, real.skins, light), outfit.dress(files.look)]);
+  if (wig) scene.getObjectByName('head')?.add(wig.root);
   scene.scale.setScalar(files.scale);
   const hips = scene.getObjectByName('hips')?.position.y ?? RECORDED_HIPS;
-  const looks = [...meshes, wig.mesh];
+  const looks = wig ? [...meshes, wig.mesh] : meshes;
   return {
     body: scene,
     meshes: looks,

@@ -10,8 +10,7 @@ import type { Files } from './model';
 export const selfIn = (look: Look): Files => ({
   look,
   model: me,
-  skins: { head: [head, headBumps], opacity: [hair] },
-  hair: { locks, color: '#1a1716' },
+  real: { skins: { head: [head, headBumps], opacity: [hair] }, hair: { locks, color: '#1a1716' } },
   manner: 'm',
   scale: 0.95,
 });
