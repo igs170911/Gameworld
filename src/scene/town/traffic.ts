@@ -56,8 +56,12 @@ export class Traffic {
   update(dt: number, people: readonly Spot[]): void {
     const spots = people.map((spot) => alongRoad(spot));
     for (const trip of this.trips) {
-      trip.resting -= dt;
-      if (trip.resting > 0) continue;
+      if (trip.resting > 0) {
+        trip.resting -= dt;
+        // 還沒輪到它出來，停在路的盡頭；時間到才一口氣開過來
+        trip.car.speed = trip.resting > 0 ? 0 : SPEED;
+        continue;
+      }
       this.go(trip, dt, spots);
     }
   }

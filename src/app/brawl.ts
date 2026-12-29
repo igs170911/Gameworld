@@ -1,5 +1,5 @@
 import type { Seat } from '../rules/types';
-import type { Fracas } from '../scene/scuffle';
+import type { Fracas } from '../scene/fracas';
 import type { Stage } from '../scene/stage';
 import { Agenda } from '../street/agenda';
 import type { Crime } from '../street/wanted';
@@ -13,38 +13,15 @@ import { passerby } from './strangers';
 import type { Family } from './family';
 import type { Topic } from './lines';
 import type { Move } from './mischief';
+import { LANDING, STREET } from './noises';
 import { ME } from './table';
+import { whoSteps } from './backup';
 
-const [UNCLE, GRANDMA, COUSIN] = [1, 2, 3] as const;
-/** 幾顆星的時候，誰會站起來 */
-const TEMPERS = [
-  { stars: 2, seat: UNCLE },
-  { stars: 3, seat: GRANDMA },
-  { stars: 4, seat: COUSIN },
-] as const;
-/** 在街上打人，另外兩個路人看不下去 */
-const BYSTANDERS = [
-  { stars: 3, seat: 4 },
-  { stars: 4, seat: 6 },
-] as const;
-const LANDING: Record<Extract<Fracas, { kind: 'landed' }>['stuff'], Noise> = {
-  wood: 'crash',
-  metal: 'clang',
-  soft: 'thud',
-  china: 'thud',
-  paper: 'draw',
-};
-/** 只有聲音，沒人會生氣 */
-const STREET = {
-  whoosh: 'whoosh',
-  alarm: 'alarm',
-  honk: 'horn',
-  crash: 'dent',
-  pass: 'pass',
-} as const satisfies Record<string, Noise>;
 const PRICE = { floored: 10, busted: 8 } as const;
-const TIMES = { verdict: 3.4, corner: 1 } as const;
-const NEAR = 6;
+const TIMES = { verdict: 3.4, corner: 1, sprawl: 2.8 } as const;
+/** 被車撞掉幾顆心 */
+const TRAFFIC = 3;
+const NEAR = 8.5;
 
 export interface World {
   readonly stage: Stage;
@@ -78,12 +55,18 @@ export class Brawl {
     this.draw();
   }
 
-  attack(seat?: Seat): void {
+  /** 對這個人（或面前的人）動手；沒說怎麼打就是揮拳 */
+  attack(seat?: Seat, how: 'attack' | 'push' | 'takeDown' = 'attack'): void {
     if (this.busy) return;
-    const { stage } = this.world;
-    const spot = seat === undefined ? null : stage.scuffle.person(seat)?.actor.whereabouts;
-    if (spot) stage.me.turnTo(spot);
-    stage.scuffle.attack();
+    const { me, scuffle } = this.world.stage;
+    const spot = seat === undefined ? null : scuffle.person(seat)?.actor.whereabouts;
+    if (spot) me.turnTo(spot);
+    scuffle.combat[how]();
+  }
+
+  /** 按住擋、放開收手；走著按是閃開 */
+  guard(on: boolean): void {
+    if (!this.busy) this.world.stage.scuffle.combat.guard.hold(on);
   }
 
   toss(seat?: Seat): void {
@@ -107,9 +90,9 @@ export class Brawl {
   commit(crime: Crime): void {
     this.wanted.commit(crime);
     if (this.world.stage.scuffle.over) return;
-    for (const { stars, seat } of this.outside ? BYSTANDERS : TEMPERS) {
+    for (const seat of whoSteps(this.wanted.stars, this.outside)) {
       const folk = this.world.stage.scuffle.person(seat);
-      if (this.wanted.stars >= stars && folk?.ready) folk.temper.provoke();
+      if (folk?.ready) folk.temper.provoke();
     }
   }
 
@@ -175,6 +158,8 @@ export class Brawl {
     else if (what.kind === 'struck') this.struck(what.seat, what.by);
     else if (what.kind === 'temper') this.outburst(what.seat, what.what);
     else if (what.kind === 'hurt') this.hurt();
+    else if (what.kind === 'rammed') this.rammed(what.heading);
+    else if (what.kind === 'shoved' || what.kind === 'grabbed') this.manhandle(what);
     else if (what.kind === 'bang') this.uproar('bang', 'crackers');
     else if (what.kind === 'broke') this.uproar('smash', 'smash');
     else sound.make(STREET[what.kind]);
@@ -205,6 +190,32 @@ export class Brawl {
       this.commit('floor');
     } else if (what === 'woke') talk('revived');
     else if (what === 'stood' && !stage.scuffle.over) talk('fight');
+  }
+
+  /** 被推、被勒住：會叫，也算動手 */
+  private manhandle({ kind, seat }: Extract<Fracas, { kind: 'shoved' | 'grabbed' }>): void {
+    const { sound, family } = this.world;
+    sound.make(kind === 'shoved' ? 'thud' : 'grab');
+    family.chat([speak(seat, kind === 'shoved' ? 'hurt' : 'mugged', Math.random)]);
+    this.commit('hit');
+  }
+
+  /** 被車撞飛：很痛，沒被打趴就自己爬起來 */
+  private rammed(heading: number): void {
+    const { stage, sound } = this.world;
+    if (this.busy) return;
+    sound.make('dent');
+    stage.scuffle.drop();
+    stage.me.fling(heading);
+    if (this.vitals.hurt(TRAFFIC)) {
+      this.punish('你被車撞了', 'floored');
+      return;
+    }
+    this.busy = true;
+    this.agenda.after(TIMES.sprawl, () => {
+      stage.me.recover();
+      this.busy = false;
+    });
   }
 
   private hurt(): void {

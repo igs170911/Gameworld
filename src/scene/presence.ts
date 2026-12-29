@@ -1,18 +1,13 @@
 import * as THREE from 'three';
-import { Afoot } from './afoot';
+import { Body } from './body';
 import type { CameraRig } from './cameraRig';
 import { blinkAt } from './cast';
 import type { Home } from './home';
 import type { Look } from './people/clothes';
 import type { Outfit } from './people/outfit';
-import type { Gesture, Posture } from './people/performer';
-import { keepsSeat, LOUNGING } from './people/performer';
-import { wallNear } from './lounge';
+import { LOUNGING } from './people/performer';
 import { Restless } from './people/restless';
-import type { Seating } from './rider';
 import { hangOn, sitOn } from './rider';
-import type { Spot } from './terrain';
-import { glide, roomToFall } from './collide';
 import { Figure } from './people/figure';
 import { Hanging } from './hanging';
 import { Tread } from './tread';
@@ -31,7 +26,7 @@ const FLOATING = 0.08;
 const SPRINGY = 15;
 
 /** 你在這個場景裡的身體：站、蹲、做動作 */
-export class Presence extends Afoot {
+export class Presence extends Body {
   /** 每踩一步通知一次，和多大聲 */
   onStep: (loud: number) => void = () => undefined;
   /** 從高處跳下來落地 */
@@ -40,9 +35,6 @@ export class Presence extends Afoot {
   shot: Shot | null = null;
   private readonly tread = new Tread();
   private readonly restless = new Restless(Math.random);
-  private fallen: Spot | null = null;
-  private seating: Seating | null = null;
-  private figure: Figure | null = null;
   private readonly indoorLight: THREE.Texture;
   private readonly hanging: Hanging;
 
@@ -83,63 +75,6 @@ export class Presence extends Afoot {
     return this.figure?.outfit ?? null;
   }
 
-  /** 正騎著車 */
-  get riding(): boolean {
-    return this.seating !== null;
-  }
-
-  /** 車子現在多快，0 到 1 */
-  get effort(): number {
-    return this.seating?.effort ?? 0;
-  }
-
-  /** 騎上去；null 是下車，站到車子旁邊 */
-  ride(seating: Seating | null): void {
-    const { walker } = this.rig;
-    if (this.seating) walker.place(this.seating.door, this.seating.heading);
-    this.seating = walker.mount = seating;
-    this.pose(seating ? 'rest' : 'stand');
-  }
-
-  get posture(): Posture {
-    return this.figure?.performer.posture ?? 'stand';
-  }
-
-  /** 正在做哪個動作 */
-  get doing(): Gesture | null {
-    return this.figure?.performer.doing ?? null;
-  }
-
-  get hand(): THREE.Object3D | undefined {
-    return this.figure?.hand;
-  }
-
-  /** 正用兩手把東西舉過頭 */
-  get lifting(): boolean {
-    return this.figure?.lifting ?? false;
-  }
-
-  set lifting(lifting: boolean) {
-    if (this.figure) this.figure.lifting = lifting;
-  }
-
-  /** 閒著的身體；正在做別的、騎車或躺在地上就沒有 */
-  private get free(): Figure | null {
-    const { figure } = this;
-    const { busy = true, down = true } = figure?.performer ?? {};
-    return this.seating || busy || down ? null : figure;
-  }
-
-  /** 做一個動作；正在做別的、或躺在地上就不行 */
-  perform(gesture: Gesture): boolean {
-    const figure = this.free;
-    if (!figure) return false;
-    if (!keepsSeat(this.posture, gesture)) this.pose('stand');
-    figure.perform(gesture);
-    if (gesture === 'roll') this.rig.walker.dash(figure.lengthOf('roll') * 0.8);
-    return true;
-  }
-
   /** 往前跳：面前有牆就翻過去、爬上去，在跑就助跑跳 */
   leap(): boolean {
     const { free, rig } = this;
@@ -156,46 +91,9 @@ export class Presence extends Afoot {
     else this.perform('land');
   }
 
-  /** 挨打縮一下；正在做的動作會被打斷 */
-  flinch(): void {
-    if (this.figure && !this.figure.performer.down) this.figure.perform('flinch');
-  }
-
-  pose(posture: Posture): void {
-    if (posture === 'stand' || posture === 'crouch') this.fallen = null;
-    if (this.figure) this.figure.performer.posture = posture;
-    this.rig.walker.pose(posture);
-  }
-
-  /** 被打倒，躺在地上 */
-  collapse(): void {
-    const { walker } = this.rig;
-    this.fallen = roomToFall(walker.at, walker.heading);
-    this.pose('down');
-  }
-
-  /** 從地上爬起來 */
-  recover(): void {
-    this.pose('stand');
-    this.figure?.perform('getUp');
-  }
-
   rest(): void {
     this.rig.restOnSofa();
     this.pose('rest');
-  }
-
-  /** 直接坐在地上，或找最近的牆靠著；附近沒有牆就回 false */
-  lounge(how: 'ground' | 'lean'): boolean {
-    const { walker } = this.rig;
-    const wall = how === 'lean' ? wallNear(walker.at) : null;
-    const { free } = this;
-    if (!free || (how === 'lean' && !wall)) return false;
-    this.pose(how);
-    if (how === 'ground') free.perform('settle');
-    this.fallen = wall;
-    if (wall) walker.heading = wall.heading;
-    return true;
   }
 
   update(dt: number): void {
@@ -205,7 +103,7 @@ export class Presence extends Afoot {
     const { walker, camera } = rig;
     rig.frozen = performer.planted;
     if (LOUNGING.has(performer.posture) && walker.speed > 0) this.rouse(figure);
-    if (this.fallen) walker.at = glide(walker.at, this.fallen, dt);
+    this.drift(dt);
     walker.crouched = performer.posture === 'crouch';
     performer.airborne = walker.fall.airtime > FLOATING;
     const loud = this.tread.update(walker, dt, performer.busy || performer.airborne);
@@ -236,13 +134,6 @@ export class Presence extends Afoot {
     figure.group.visible = shot === 'selfie';
     const head = new THREE.Vector3(walker.at.x, walker.head, walker.at.z);
     lookThrough(camera, shot, { head, heading: figure.group.rotation.y });
-  }
-
-  /** 不坐了、不靠了，站起來走 */
-  private rouse(figure: Figure): void {
-    const low = figure.performer.posture === 'ground';
-    this.pose('stand');
-    if (low) figure.perform('rise');
   }
 
   /** 站著沒事做，自己會動一動 */

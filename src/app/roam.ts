@@ -118,6 +118,8 @@ export class Roam {
     const { obstacle } = me;
     const leap = obstacle === null ? '跳' : LEAPS[obstacle];
     find('jump').textContent = me.posture === 'crouch' ? '翻滾' : leap;
+    find('hit').textContent = this.stage.scuffle.combat.unaware ? '制伏' : '打';
+    find('block').textContent = me.speed > 0 ? '閃' : '擋';
     const dash = find('dash');
     if (me.arrived && me.speed === 0) me.breath.sprinting = false;
     dash.classList.toggle('on', me.breath.sprinting);

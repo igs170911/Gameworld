@@ -1,6 +1,16 @@
 export type Gait = 'walk' | 'run' | 'sprint' | 'sneak';
 export type Posture =
-  'stand' | 'crouch' | 'rest' | 'ground' | 'lean' | 'guard' | 'cower' | 'down' | 'table';
+  | 'stand'
+  | 'crouch'
+  | 'rest'
+  | 'ground'
+  | 'lean'
+  | 'guard'
+  | 'cower'
+  | 'down'
+  | 'lying'
+  | 'block'
+  | 'table';
 /** 坐在牌桌邊的小動作 */
 export type Fidget =
   | 'tableEase'
@@ -61,6 +71,17 @@ export type Gesture =
   | 'punch'
   | 'hook'
   | 'kick'
+  | 'jab'
+  | 'highKick'
+  | 'shove'
+  | 'parry'
+  | 'dodge'
+  | 'dodgeL'
+  | 'dodgeR'
+  | 'choke'
+  | 'choked'
+  | 'stagger'
+  | 'flung'
   | 'roll'
   | 'flinch'
   | 'getUp'
@@ -97,11 +118,13 @@ const HOLDS: Record<Posture, string> = {
   guard: 'guard',
   cower: 'cower',
   down: 'fall',
+  lying: 'lying',
+  block: 'block',
   table: 'table',
 };
 /** 這些姿勢不會動 */
 const FIXED: ReadonlySet<Posture> = new Set([
-  ...(['rest', 'ground', 'lean', 'cower', 'down', 'table'] as const),
+  ...(['rest', 'ground', 'lean', 'cower', 'down', 'lying', 'block', 'table'] as const),
 ]);
 /** 坐著、靠著休息，一走動就站起來 */
 export const LOUNGING: ReadonlySet<Posture> = new Set(['rest', 'ground', 'lean']);
@@ -137,7 +160,7 @@ export class Performer {
   }
 
   get down(): boolean {
-    return this.posture === 'down';
+    return this.posture === 'down' || this.posture === 'lying';
   }
 
   /** 正在做哪個動作 */

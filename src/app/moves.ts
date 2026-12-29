@@ -68,8 +68,31 @@ const KEYS: Readonly<Record<string, string>> = {
 /** 在車上只有喇叭 */
 const AT_WHEEL: typeof KEYS = { ' ': 'honk', e: 'honk' };
 
-/** 走動時右下角的動作按鈕；電腦用空白鍵跳、C 蹲下、F 丟、G 放下、E 打、Shift 衝刺、R 用面前的東西或上下車 */
+/** 「擋」要按住：手指或鍵盤 Q，放開才收手 */
+function wireGuard({ brawl, roam, driving }: World): void {
+  const block = find('block');
+  const press = (on: boolean): void => {
+    if (!on || (roam.walking && !driving.on)) brawl.guard(on);
+  };
+  block.addEventListener('pointerdown', (event) => {
+    block.setPointerCapture(event.pointerId);
+    press(true);
+  });
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    block.addEventListener(end, () => {
+      press(false);
+    });
+  window.addEventListener('keydown', ({ key, repeat }) => {
+    if (key.toLowerCase() === 'q' && !repeat) press(true);
+  });
+  window.addEventListener('keyup', ({ key }) => {
+    if (key.toLowerCase() === 'q') press(false);
+  });
+}
+
+/** 走動時右下角的動作按鈕；電腦用空白鍵跳、C 蹲下、F 丟、G 放下、E 打、Q 擋、Shift 衝刺、R 用面前的東西或上下車 */
 export function wireMoves(world: World): void {
+  wireGuard(world);
   const run = (id: string): void => {
     if (!world.brawl.busy) ACTS[id]?.(world);
   };

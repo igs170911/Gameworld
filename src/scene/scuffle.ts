@@ -2,25 +2,19 @@ import * as THREE from 'three';
 import type { Seat } from '../rules/types';
 import type { Agenda } from '../street/agenda';
 import type { Outburst } from '../street/temper';
-import { forward, personAhead, thingAhead, underfoot } from './fists';
+import { Combat } from './combat';
+import { isEvading } from './guard';
+import { forward, underfoot } from './fists';
 import type { Actor } from './cast';
 import type { Folk } from './folk';
 import type { Hands } from './hands';
 import { ME } from './hands';
 import type { Figure } from './people/figure';
-import type { Gesture } from './people/performer';
 import type { Presence } from './presence';
-import type { Stuff } from './props/catalog';
+import type { Fracas } from './fracas';
 import type { Mishap, Props, Target } from './props/props';
 import type { Stock } from './stock';
 import type { Spot } from './terrain';
-
-/** 打架時發生的事；聲音、台詞、扣血都由外面決定 */
-export type Fracas =
-  | { readonly kind: 'broke' | 'whoosh' | 'bang' | 'alarm' | 'honk' | 'crash' | 'pass' | 'hurt' }
-  | { readonly kind: 'landed'; readonly stuff: Stuff; readonly loud: number }
-  | { readonly kind: 'struck'; readonly seat: Seat; readonly by: 'fist' | 'thing' }
-  | { readonly kind: 'temper'; readonly seat: Seat; readonly what: Outburst };
 
 /** 一台正在開的車：多快、往哪、壓到哪裡 */
 interface Plough {
@@ -29,17 +23,9 @@ interface Plough {
   readonly covers: (spot: Spot) => boolean;
 }
 
-const COMBO: readonly { readonly gesture: Gesture; readonly at: number; readonly power: number }[] =
-  [
-    { gesture: 'punch', at: 0.35, power: 1 },
-    { gesture: 'hook', at: 0.4, power: 1 },
-    { gesture: 'kick', at: 0.4, power: 1.6 },
-  ];
-/** 丟的動作做到第幾秒放手；揮東西打到的那一刻也是 */
+/** 丟的動作做到第幾秒放手 */
 const RELEASE = 0.7;
-const FIST_FORCE = 30;
 const THROW = { ahead: 42, up: 12 } as const;
-const STRETCH = 4.4;
 /** 跑過去踢到東西多大力、隔多久才再踢 */
 const SHOVE = { force: 1.1, rest: 0.4 } as const;
 
@@ -66,11 +52,12 @@ export class Scuffle {
   readonly actors: readonly Actor[];
   readonly hands: Hands;
   readonly stock: Stock;
+  /** 拳腳：打、擋、閃、推、制伏 */
+  readonly combat: Combat;
   private readonly me: Presence;
   private readonly props: Props;
   private readonly agenda: Agenda;
   private readonly recruit: Crew['recruit'];
-  private combo = 0;
   private kicked = 0;
 
   constructor({ me, folk, props, hands, agenda, stock, recruit }: Crew) {
@@ -82,6 +69,12 @@ export class Scuffle {
     this.agenda = agenda;
     this.stock = stock;
     this.recruit = recruit;
+    this.combat = new Combat({
+      ...{ me, folk, props, hands, agenda, stock },
+      notify: (what) => {
+        this.onFracas(what);
+      },
+    });
     stock.onNoise = (what) => {
       this.onFracas({ kind: what });
     };
@@ -122,20 +115,6 @@ export class Scuffle {
     return true;
   }
 
-  /** 揮拳、踢；手上有東西就拿來砸 */
-  attack(): boolean {
-    const swing = COMBO[this.combo % COMBO.length];
-    if (!swing) return false;
-    const armed = this.hands.held !== null;
-    if (!this.me.perform(armed ? 'throw' : swing.gesture)) return false;
-    this.combo++;
-    this.agenda.after(armed ? RELEASE : swing.at, () => {
-      this.onFracas({ kind: 'whoosh' });
-      this.land(armed ? 1 + this.hands.mass : swing.power, armed);
-    });
-    return true;
-  }
-
   /** 全部收回原位：坐下來打牌、換地方的時候 */
   tidy(): void {
     this.hands.empty();
@@ -145,6 +124,7 @@ export class Scuffle {
   update(dt: number, time: number): void {
     this.agenda.update(dt);
     this.hands.update();
+    this.combat.update(dt);
     this.shove(dt);
     for (const mishap of this.props.update(dt, this.targets())) this.report(mishap);
     for (const folk of this.folk) {
@@ -159,7 +139,7 @@ export class Scuffle {
     const { over, me } = this;
     const people = this.folk.filter(({ temper }) => temper.awake);
     const heads = people.map(({ actor }) => ({ name: actor.name, at: actor.whereabouts }));
-    const dodging = me.doing === 'roll' || me.posture === 'crouch';
+    const dodging = isEvading(me.doing) || me.posture === 'crouch';
     return over || dodging ? heads : [...heads, { name: ME, at: me.head }];
   }
 
@@ -167,25 +147,6 @@ export class Scuffle {
     const spot = seat === undefined ? null : this.person(seat)?.actor.whereabouts;
     if (!spot) return this.me.gaze;
     return new THREE.Vector3(spot.x - this.me.at.x, 0, spot.z - this.me.at.z).normalize();
-  }
-
-  /** 拳頭或手上的東西打出去的那一刻 */
-  private land(power: number, armed: boolean): void {
-    const { me, hands } = this;
-    const person = personAhead(me, this.folk);
-    if (person) {
-      this.hurt(person, power, armed ? 'thing' : 'fist');
-      if (hands.shatter()) this.onFracas({ kind: 'broke' });
-      return;
-    }
-    const thing = thingAhead(me, this.stock.loose());
-    if (!thing) {
-      const stuff = this.stock.bump(me, power);
-      if (stuff) this.onFracas({ kind: 'landed', stuff, loud: 1 });
-      return;
-    }
-    this.props.push(thing.name, forward(me).multiplyScalar(FIST_FORCE * power), ME);
-    this.onFracas({ kind: 'landed', stuff: this.props.specOf(thing.name).stuff, loud: 0.8 });
   }
 
   /** 跑過去撞到三角錐、椅子，會被踢開 */
@@ -206,20 +167,13 @@ export class Scuffle {
         this.props.push(name, forward({ heading }, 0.5).multiplyScalar(speed), ME);
   }
 
-  hurt(folk: Folk, power: number, by: 'fist' | 'thing'): void {
-    const { seat } = folk.actor;
-    const floored = folk.ready && folk.temper.hurt(power);
-    this.onFracas({ kind: 'struck', seat, by });
-    if (floored) this.onFracas({ kind: 'temper', seat, what: 'down' });
-  }
-
   private report(mishap: Mishap): void {
     if (mishap.kind === 'broke') this.onFracas({ kind: 'broke' });
     else if (mishap.kind === 'landed') this.onFracas(mishap);
-    else if (mishap.target === ME) this.onFracas({ kind: 'hurt' });
+    else if (mishap.target === ME) this.combat.guard.pelted();
     else {
       const folk = this.folk.find(({ actor }) => actor.name === mishap.target);
-      if (folk) this.hurt(folk, mishap.mass, 'thing');
+      if (folk) this.combat.hurt(folk, mishap.mass, 'thing');
     }
   }
 
@@ -227,10 +181,7 @@ export class Scuffle {
   private respond(folk: Folk, what: Outburst): void {
     const { me } = this;
     if (what === 'throw') this.stock.hurl?.(folk, me.head);
-    else if (what === 'strike') {
-      const near = Math.hypot(me.at.x - folk.at.x, me.at.z - folk.at.z) < STRETCH;
-      this.onFracas({ kind: near && me.doing !== 'roll' && !this.over ? 'hurt' : 'whoosh' });
-    }
+    else if (what === 'strike') this.combat.guard.receive(folk, this.over);
     this.onFracas({ kind: 'temper', seat: folk.actor.seat, what });
   }
 }

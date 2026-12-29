@@ -5,40 +5,31 @@ import type { Actor, Spot3 } from './cast';
 import type { Figure } from './people/figure';
 import { Habits } from './people/habits';
 import type { Outfit } from './people/outfit';
-import type { Gait, Gesture, Posture } from './people/performer';
-import { headingFor } from './route';
+import { Legs } from './legs';
+import type { Gesture } from './people/performer';
+import { bearing, knockback } from './knock';
+import type { Pose } from './poses';
+import { FISTS, POSES } from './poses';
 import type { Spot } from './terrain';
-import { apartFrom, glide, keepClear, roomToFall } from './collide';
+import { glide, keepClear, roomToFall } from './collide';
 import { here } from './terrain';
 
 /** 椅子後面多遠可以站 */
 const BEHIND = 4.6;
 /** 追人時離多近就停下來 */
-const CLOSE = 2.9;
-const KEEP_AWAY = 9;
+const CLOSE = 7.6;
+const KEEP_AWAY = 11;
 const HOME = 0.7;
 const TALL = 14;
+/** 這些時候人是滑過去的 */
+const SLIDING: ReadonlySet<Phase> = new Set(['down', 'cowering', 'staggering', 'dodging']);
+/** 被推、跳開、被車撞，各飛多遠 */
+const SHOVED = 8;
+const HOP = 4.5;
+const THROWN = 20;
 /** 沒在看誰的時候，眼睛看著桌上的牌 */
 const CARDS = { x: 0, y: 0.5, z: 0.5 };
 const SPEED: Record<Nature, number> = { brave: 16, thrower: 9, timid: 18 };
-
-export interface Pose {
-  readonly posture?: Posture;
-  readonly gesture?: Gesture;
-}
-const POSES: Partial<Record<Phase, Pose>> = {
-  rising: { gesture: 'standUp' },
-  chasing: { posture: 'guard' },
-  throwing: { gesture: 'throw' },
-  fleeing: { posture: 'stand' },
-  reeling: { gesture: 'flinch' },
-  down: { posture: 'down' },
-  waking: { gesture: 'getUp' },
-  leaving: { posture: 'stand' },
-  sitting: { posture: 'table', gesture: 'sitDown' },
-  seated: { posture: 'table' },
-};
-const FISTS: readonly Gesture[] = ['punch', 'hook'];
 
 export interface Opponent {
   readonly at: Spot;
@@ -46,12 +37,10 @@ export interface Opponent {
 }
 
 /** 一個家人：平常坐在牌桌邊，被惹到就站起來 */
-export class Folk {
+export class Folk extends Legs {
   readonly temper: Temper;
   at: Spot;
   heading: number;
-  speed = 0;
-  gait: Gait = 'walk';
   /** 看不見的圓柱，用來點這個人，比點模型省力 */
   readonly target: THREE.Mesh;
   protected figure: Figure | null = null;
@@ -61,6 +50,9 @@ export class Folk {
   protected spot: Spot;
   /** 倒下、跪下的時候會挪到這裡，才不會卡在椅子或牆裡 */
   private fallen: Spot;
+  /** 被推、被撞，正往哪裡飛 */
+  private landing: Spot | null = null;
+  private flying = false;
   private swings = 0;
   private readonly habits: Habits;
   /** 沒在看誰的時候，眼睛看哪裡 */
@@ -72,6 +64,7 @@ export class Folk {
     readonly actor: Actor,
     nature: Nature,
   ) {
+    super();
     this.temper = new Temper(nature);
     this.habits = new Habits(actor.name, Math.random);
     const { x, z, heading } = actor.home;
@@ -150,17 +143,54 @@ export class Folk {
   }
 
   protected change(phase: Phase, figure: Figure): void {
-    const { at, seat, spot } = this;
-    // 坐著被打倒，是從椅子上翻到後面
-    if (phase === 'down') this.fallen = roomToFall(at === seat ? spot : at, this.heading);
-    if (phase === 'cowering') this.fallen = at === seat ? spot : at;
+    if (SLIDING.has(phase)) this.fallen = this.landing ?? this.sprawl(phase);
     if (phase === 'seated') this.settle();
-    this.phase = phase;
     const { posture = 'stand', gesture } = this.poseFor(phase);
+    this.phase = phase;
     figure.performer.posture = posture;
     // 被搶的時候兩手舉高
     figure.lifting = phase === 'cowering';
     if (gesture) figure.perform(gesture);
+    if (phase !== 'choked') this.landing = null;
+    this.flying = false;
+  }
+
+  /** 倒在哪裡：坐著被打倒，是從椅子上翻到後面；頭要有地方放 */
+  private sprawl(phase: Phase): Spot {
+    const from = this.at === this.seat ? this.spot : this.at;
+    return phase === 'down' ? roomToFall(from, this.heading) : from;
+  }
+
+  /** 站著的人才能從背後制伏；坐在牌桌邊的不行 */
+  get upright(): boolean {
+    return !this.temper.seated;
+  }
+
+  /** 被推一把：往後踉蹌。回傳有沒有撞到牆、撞到桌子 */
+  shove(from: Spot): boolean {
+    const { goal, slammed } = knockback(this.at, bearing(from, this.at), SHOVED);
+    this.temper.shove();
+    this.landing = this.fallen = goal;
+    this.face(from);
+    return slammed;
+  }
+
+  /** 往旁邊跳開，躲過一拳 */
+  evade(from: Spot): void {
+    this.landing = knockback(this.at, bearing(from, this.at), HOP).goal;
+  }
+
+  /** 被車撞：往車頭的方向飛出去 */
+  launch(heading: number): void {
+    this.landing = knockback(this.at, heading, THROWN).goal;
+    this.heading = heading + Math.PI;
+    this.flying = true;
+  }
+
+  /** 被人從背後勒住 */
+  choke(): void {
+    this.landing = this.at;
+    this.temper.choke();
   }
 
   /** 坐好了，對準椅子 */
@@ -174,6 +204,8 @@ export class Folk {
   }
 
   protected poseFor(phase: Phase): Pose {
+    if (phase === 'down' && this.flying) return { posture: 'lying', gesture: 'flung' };
+    if (phase === 'down' && this.phase === 'choked') return { posture: 'lying' };
     if (phase !== 'striking') return POSES[phase] ?? {};
     this.swings++;
     if (this.temper.nature === 'timid') return { gesture: 'kick' };
@@ -192,19 +224,20 @@ export class Folk {
   protected step(dt: number, foe: Opponent): void {
     const { phase } = this;
     if (phase === 'rising') this.at = glide(this.at, this.spot, dt);
-    else if (phase === 'down' || phase === 'cowering') this.at = glide(this.at, this.fallen, dt);
+    else if (SLIDING.has(phase)) this.at = glide(this.at, this.fallen, dt);
     else if (phase === 'sitting') {
       this.heading = this.actor.home.heading;
       this.at = glide(this.at, this.seat, dt);
     } else if (phase === 'chasing') this.chase(foe.at, dt);
     else if (phase === 'leaving') this.walk(this.spot, dt, foe.at, SPEED.thrower);
     else if (phase === 'fleeing') this.flee(foe.at, dt);
-    else if (phase !== 'waking' && phase !== 'seated') this.face(foe.at);
+    else if (phase !== 'waking' && phase !== 'seated' && phase !== 'choked') this.face(foe.at);
   }
 
   private chase(goal: Spot, dt: number): void {
     const keep = this.temper.nature === 'thrower' ? KEEP_AWAY : CLOSE;
-    if (Math.hypot(goal.x - this.at.x, goal.z - this.at.z) > keep) this.walk(goal, dt, goal);
+    if (Math.hypot(goal.x - this.at.x, goal.z - this.at.z) > keep)
+      this.walk(goal, dt, goal, SPEED[this.temper.nature]);
     else this.face(goal);
   }
 
@@ -212,20 +245,6 @@ export class Folk {
   protected flee(from: Spot, dt: number): void {
     const far = (spot: Spot): number => Math.hypot(spot.x - from.x, spot.z - from.z);
     const [corner] = [...here().corners].sort((a, b) => far(b) - far(a));
-    if (corner) this.walk(corner, dt, from);
-  }
-
-  protected walk(goal: Spot, dt: number, foe: Spot, pace = SPEED[this.temper.nature]): void {
-    const left = Math.hypot(goal.x - this.at.x, goal.z - this.at.z);
-    if (left < 0.1) return;
-    const [ux, uz] = headingFor(this.at, goal);
-    const step = Math.min(left, pace * dt);
-    this.heading = Math.atan2(ux, uz);
-    const next = { x: this.at.x + ux * step, z: this.at.z + uz * step };
-    this.at = keepClear(apartFrom(foe, next));
-  }
-
-  protected face({ x, z }: Spot): void {
-    this.heading = Math.atan2(x - this.at.x, z - this.at.z);
+    if (corner) this.walk(corner, dt, from, SPEED[this.temper.nature]);
   }
 }

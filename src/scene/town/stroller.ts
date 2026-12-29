@@ -1,10 +1,12 @@
 import type { Nature, Phase } from '../../street/temper';
 import type { Actor } from '../cast';
-import type { Opponent, Pose } from '../folk';
+import type { Opponent } from '../folk';
+import type { Pose } from '../poses';
 import { Folk } from '../folk';
 import type { Figure } from '../people/figure';
 import type { Gesture } from '../people/performer';
 import type { Spot } from '../terrain';
+import { isBehind } from '../nearby';
 
 /** 平常走多快、離下一點多近就算到了 */
 const PACE = 11;
@@ -17,6 +19,8 @@ const BREAK = { least: 3, more: 6 } as const;
 const PAUSES: readonly Gesture[] = ['text', 'look', 'phone', 'stretch', 'scratch', 'soda', 'shift'];
 /** 逃跑的時候一次跑幾個點 */
 const LEAP = 4;
+/** 逃跑多快 */
+const FLEEING = 18;
 /** 太遠就不畫 */
 const FAR = 1100;
 /** 走路時眼睛看前面多遠 */
@@ -47,6 +51,10 @@ export class Stroller extends Folk {
     const [ux, uz] = [Math.sin(this.heading), Math.cos(this.heading)];
     this.focus = { x: x + ux * AHEAD, y: this.actor.whereabouts.y, z: z + uz * AHEAD };
     return event;
+  }
+
+  override get upright(): boolean {
+    return true;
   }
 
   /** 站著，不是坐著 */
@@ -91,7 +99,7 @@ export class Stroller extends Folk {
     const goal = away(here + LEAP) > away(here - LEAP) ? here + LEAP : here - LEAP;
     const last = this.route.length - 1;
     const spot = this.route[Math.min(last, Math.max(0, goal))];
-    if (spot) this.walk(spot, dt, from);
+    if (spot) this.walk(spot, dt, from, FLEEING);
   }
 
   private stroll(dt: number, foe: Spot): void {
@@ -101,7 +109,8 @@ export class Stroller extends Folk {
       this.face(foe);
       return;
     }
-    if (this.greeted <= 0 && this.gapTo(foe) < GREETING.near) {
+    const seen = this.gapTo(foe) < GREETING.near && !isBehind(this.actor, foe);
+    if (this.greeted <= 0 && seen) {
       this.greeted = GREETING.again;
       this.attend(GREETING.wait);
       this.gesture('wave');

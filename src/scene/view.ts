@@ -63,5 +63,7 @@ export const HEAD: Record<Posture, number> = {
   lean: 8.6,
   cower: 5,
   down: 3,
+  lying: 3,
+  block: 8.5,
   table: 5.4,
 };

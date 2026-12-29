@@ -140,6 +140,11 @@ test('拿鞭炮丟出去、揮拳，惹火全家再坐回去打牌', async ({ pa
   await expect(page.locator('#stars')).toHaveText(/★/, { timeout: 60_000 });
   await page.locator('#hit').click();
   await frames(page, 60);
+  // 按住擋，放開就收手
+  await page.locator('#block').hover();
+  await page.mouse.down();
+  await frames(page, 30);
+  await page.mouse.up();
   await expect(async () => {
     // 被打趴的時候要等一下才能動
     if (await page.locator('#verdict').isVisible()) await frames(page, 90);

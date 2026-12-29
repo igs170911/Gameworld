@@ -4,7 +4,7 @@ import type { Spot } from './terrain';
 import { here } from './terrain';
 
 /** 拳腳打得到多遠、多偏 */
-const REACH = 4.6;
+const REACH = 8.8;
 const WIDTH = 0.9;
 /** 腳踢得到地上的東西：多近、多快才踢得動、多高以下 */
 const FOOT = { near: 2.3, fast: 9, high: 4 } as const;
@@ -15,12 +15,12 @@ export interface Fighter {
 }
 
 /** 在你面前、手腳打得到的程度；打不到就是 Infinity，越小越正 */
-function offTarget({ at, heading }: Fighter, spot: Spot, slack = 0): number {
+function offTarget({ at, heading }: Fighter, spot: Spot, slack = 0, reach = REACH): number {
   const [dx, dz] = [spot.x - at.x, spot.z - at.z];
   const distance = Math.hypot(dx, dz) - slack;
   const turn = Math.atan2(dx, dz) - heading;
   const off = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
-  if (distance > REACH || (off > WIDTH && distance > 1)) return Infinity;
+  if (distance > reach || (off > WIDTH && distance > 1)) return Infinity;
   return Math.max(0, distance) + off * 2;
 }
 
@@ -30,11 +30,11 @@ function best<T>(all: readonly T[], score: (item: T) => number): T | null {
   return ranked[0]?.item ?? null;
 }
 
-/** 面前打得到的人 */
-export function personAhead(me: Fighter, folk: readonly Folk[]): Folk | null {
+/** 面前打得到的人；reach 是多遠以內 */
+export function personAhead(me: Fighter, folk: readonly Folk[], reach?: number): Folk | null {
   const awake = folk.filter(({ temper }) => temper.awake);
   return best(awake, ({ actor, temper }) => {
-    return offTarget(me, actor.whereabouts, temper.seated ? 1.5 : 0);
+    return offTarget(me, actor.whereabouts, temper.seated ? 1.5 : 0, reach);
   });
 }
 

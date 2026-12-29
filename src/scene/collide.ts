@@ -10,7 +10,7 @@ const REAL = 0.5;
 /** 腳跨出邊緣多少還站得住 */
 const TOES = 0.6;
 /** 兩個人站多近 */
-const APART = 2.7;
+const APART = 3.4;
 /** 往後倒的時候，頭會落在多後面 */
 const LYING = 9;
 

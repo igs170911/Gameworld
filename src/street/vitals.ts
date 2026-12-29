@@ -15,10 +15,10 @@ export class Vitals {
   }
 
   /** 回傳是不是倒下了 */
-  hurt(): boolean {
+  hurt(power = 1): boolean {
     if (this.since < MERCY || this.left <= 0) return false;
     this.since = 0;
-    this.left = Math.max(0, Math.ceil(this.left) - 1);
+    this.left = Math.max(0, Math.ceil(this.left) - power);
     return this.left === 0;
   }
 

@@ -51,6 +51,10 @@ export class Options {
       choice(armed ? '拿東西砸下去' : '打下去', () => {
         this.brawl.attack(seat);
       }),
+      choice('推他一把', () => {
+        this.brawl.attack(seat, 'push');
+      }),
+      ...(this.stage.scuffle.combat.unaware ? [this.ambush(seat)] : []),
       choice('搶劫', () => {
         this.pranks.rob(seat);
       }),
@@ -62,6 +66,12 @@ export class Options {
       this.brawl.toss(seat);
     });
     return [toss, ...actions];
+  }
+
+  private ambush(seat: Seat): TalkChoice {
+    return choice('從背後制伏', () => {
+      this.brawl.attack(seat, 'takeDown');
+    });
   }
 
   /** 只有家人才能這樣 */

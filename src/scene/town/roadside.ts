@@ -30,6 +30,10 @@ interface World {
   readonly traffic: Traffic;
   readonly driver: Driver | null;
 }
+/** 撞到人以後，車子剩多快 */
+const THUMP = 0.45;
+/** 車頭離人多近就算撞到 */
+const BUMPER = 2.4;
 
 /** 路邊能動的東西：雜物、停著的車、開過去的車 */
 export class Roadside implements Stock {
@@ -99,12 +103,27 @@ export class Roadside implements Stock {
     traffic.update(dt, [me.at, ...scuffle.folk.map(({ at }) => at)]);
     garage.update(dt);
     clutter.update(dt);
+    this.dash(scuffle);
     const { riding } = this;
     if (!riding || Math.abs(riding.speed) < HARD) return;
-    for (const folk of scuffle.folk)
-      if (folk.temper.awake && riding.covers(folk.at, 1.5)) scuffle.hurt(folk, RAM, 'thing');
     const { heading, speed } = riding;
+    for (const folk of scuffle.folk)
+      if (folk.temper.awake && riding.covers(folk.at, 1.5)) {
+        folk.launch(speed < 0 ? heading + Math.PI : heading);
+        scuffle.combat.hurt(folk, RAM, 'thing');
+        riding.speed *= THUMP;
+      }
     scuffle.plough({ heading, speed, covers: (spot) => riding.covers(spot, 1) });
+  }
+
+  /** 衝到馬路上，被開過來的車撞到 */
+  private dash(scuffle: Scuffle): void {
+    const { me, garage } = this.world;
+    if (me.riding || me.posture === 'lying' || scuffle.over) return;
+    const car = garage.vehicles.find((one) => one.speed > HARD && one.covers(me.at, BUMPER));
+    if (!car) return;
+    scuffle.onFracas({ kind: 'rammed', heading: car.heading });
+    car.speed = 0;
   }
 
   private hears({ x, z }: Spot): boolean {

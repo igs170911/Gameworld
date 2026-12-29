@@ -587,6 +587,12 @@ label span {
   border-radius: 50%;
 }
 
+#block {
+  grid-column: 2;
+  touch-action: none;
+  user-select: none;
+}
+
 /* 衝刺：衝的時候，金色的高度是還剩多少力氣 */
 #dash {
   grid-column: 3;
