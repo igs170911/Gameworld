@@ -7,11 +7,14 @@ import type { Figure } from './people/figure';
 import type { Gesture, Posture } from './people/performer';
 import { isCarried, keepsSeat } from './people/performer';
 import type { Seating } from './rider';
+import type { Sidle } from './sidle';
 import type { Swim } from './swim';
 import type { Spot } from './terrain';
 
 /** 被車撞到飛多遠 */
 const THROWN = 17;
+/** 躲到牆邊、探頭出去，比倒下去快幾倍 */
+const SNAPPY = 2.2;
 
 /** 你的身體能擺出來的樣子：姿勢、動作、坐車、倒地 */
 export class Body extends Afoot {
@@ -120,6 +123,31 @@ export class Body extends Afoot {
     this.pose('lying');
     this.figure?.perform('flung');
     this.fallen = knockback(walker.at, heading, THROWN).goal;
+  }
+
+  /** 橫著走、貼牆走 */
+  get sidle(): Sidle {
+    return this.rig.walker.sidle;
+  }
+
+  /** 正在做別的動作 */
+  get busy(): boolean {
+    return this.figure?.performer.busy ?? true;
+  }
+
+  get down(): boolean {
+    return this.figure?.performer.down ?? false;
+  }
+
+  /** 身體轉向這個方向 */
+  face(heading: number): void {
+    this.rig.walker.heading = heading;
+  }
+
+  /** 每一格往那裡靠一點 */
+  glideTo(spot: Spot, dt: number): void {
+    const { walker } = this.rig;
+    walker.at = keepClear(glide(walker.at, spot, dt * SNAPPY));
   }
 
   /** 舉起手擋；正在忙就不行 */

@@ -159,7 +159,7 @@ export class Brawl {
     else if (what.kind === 'temper') this.outburst(what.seat, what.what);
     else if (what.kind === 'hurt') this.hurt();
     else if (what.kind === 'rammed') this.rammed(what.heading);
-    else if (what.kind === 'shoved' || what.kind === 'grabbed') this.manhandle(what);
+    else if ('seat' in what) this.manhandle(what);
     else if (what.kind === 'bang') this.uproar('bang', 'crackers');
     else if (what.kind === 'broke') this.uproar('smash', 'smash');
     else sound.make(STREET[what.kind]);
@@ -192,12 +192,15 @@ export class Brawl {
     else if (what === 'stood' && !stage.scuffle.over) talk('fight');
   }
 
-  /** 被推、被勒住：會叫，也算動手 */
-  private manhandle({ kind, seat }: Extract<Fracas, { kind: 'shoved' | 'grabbed' }>): void {
+  /** 被推、被勒住、被噴得一身濕：會叫，也算動手 */
+  private manhandle({
+    kind,
+    seat,
+  }: Extract<Fracas, { kind: 'shoved' | 'grabbed' | 'drenched' }>): void {
     const { sound, family } = this.world;
-    sound.make(kind === 'shoved' ? 'thud' : 'grab');
-    family.chat([speak(seat, kind === 'shoved' ? 'hurt' : 'mugged', Math.random)]);
-    this.commit('hit');
+    sound.make(kind === 'grabbed' ? 'grab' : 'thud');
+    family.chat([speak(seat, kind === 'grabbed' ? 'mugged' : 'hurt', Math.random)]);
+    this.commit(kind === 'drenched' ? 'throw' : 'hit');
   }
 
   /** 被車撞飛：很痛，沒被打趴就自己爬起來 */

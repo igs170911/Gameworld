@@ -76,6 +76,11 @@ export class Outing {
     return this.home !== null;
   }
 
+  /** 在外面，而且是下雨的傍晚 */
+  get gloomy(): boolean {
+    return this.out && this.rainy;
+  }
+
   /** 外面的人；在家就沒有 */
   get scuffle(): Scuffle | null {
     return this.out ? (this.town?.scuffle ?? null) : null;
@@ -159,7 +164,7 @@ export class Outing {
 
   /** 下雨的傍晚，照在人身上的天光也暗 */
   private adapt(): void {
-    dim(this.out && this.rainy ? 0.22 : 1);
+    dim(this.gloomy ? 0.22 : 1);
   }
 
   private stand({ x, z, heading }: Stand, far: number): void {

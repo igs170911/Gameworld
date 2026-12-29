@@ -5,10 +5,12 @@ import { blinkAt } from './cast';
 import type { Home } from './home';
 import type { Look } from './people/clothes';
 import type { Outfit } from './people/outfit';
+import type { Stance } from './people/gestures';
 import { LOUNGING } from './people/performer';
 import { Restless } from './people/restless';
 import { hangOn, sitOn } from './rider';
 import { Figure } from './people/figure';
+import { gripOf } from './grip';
 import { Hanging } from './hanging';
 import { Tread } from './tread';
 import type { Shot } from './viewfinder';
@@ -39,6 +41,10 @@ export class Presence extends Body {
   wet = 0;
   /** 正在按快門：這一格從手機看出去 */
   shot: Shot | null = null;
+  /** 正在瞄準：拿什麼、往上看多少 */
+  aiming: { readonly stance: Stance; readonly pitch: number } | null = null;
+  /** 躲在牆後面，丟過來的東西打不到 */
+  hidden = false;
   private readonly tread = new Tread();
   private readonly restless = new Restless(Math.random);
   private readonly indoorLight: THREE.Texture;
@@ -81,6 +87,21 @@ export class Presence extends Body {
     return this.figure?.outfit ?? null;
   }
 
+  /** 正在瞄準或躲著，不要抓頭發呆 */
+  private get occupied(): boolean {
+    return this.aiming !== null || this.hidden;
+  }
+
+  /** 石頭、水從哪裡飛出去；還沒舉好就沒有 */
+  get mouth(): THREE.Vector3 | null {
+    return this.figure?.gadgets.mouth ?? null;
+  }
+
+  /** 右手手心在哪 */
+  get palm(): THREE.Vector3 {
+    return this.hand ? gripOf(this.hand) : this.head;
+  }
+
   /** 往前跳：面前有牆就翻過去、爬上去，在跑就助跑跳 */
   leap(): boolean {
     const { free, rig } = this;
@@ -113,6 +134,7 @@ export class Presence extends Body {
     walker.crouched = performer.posture === 'crouch';
     performer.airborne = walker.fall.airtime > FLOATING;
     this.bathe(dt, figure);
+    this.level(figure);
     const loud = this.tread.update(
       walker,
       dt,
@@ -126,6 +148,13 @@ export class Presence extends Body {
     if (walker.routine.hold) hangOn(figure, walker.routine.hold);
     figure.face.show({ blink: blinkAt(performance.now() / 1000, 0), smile: 0.2 });
     this.reveal(figure);
+  }
+
+  /** 舉著瞄準：手擺什麼、上半身轉多少 */
+  private level(figure: Figure): void {
+    const { aiming } = this;
+    figure.performer.aim = aiming?.stance ?? null;
+    figure.aim = aiming && { pitch: aiming.pitch, twist: this.sidle.twist };
   }
 
   /** 下水：蹲著、擺著架式都先放掉；泡過的衣服慢慢才會乾 */
@@ -163,7 +192,10 @@ export class Presence extends Body {
   private idle(dt: number, figure: Figure): void {
     const { performer } = figure;
     const resting = this.rig.walker.speed === 0 && !this.swim.on && performer.posture === 'stand';
-    const fidget = this.restless.update(dt, resting && !performer.busy && !this.lifting);
+    const fidget = this.restless.update(
+      dt,
+      resting && !performer.busy && !this.lifting && !this.occupied,
+    );
     if (fidget) figure.perform(fidget);
   }
 }

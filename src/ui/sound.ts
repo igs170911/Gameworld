@@ -2,12 +2,8 @@ import { Breeze } from './breeze';
 import type { Motor } from './engine';
 import { Engine } from './engine';
 import type { Speaker } from './speaker';
-
-interface Note {
-  readonly pitch: number;
-  readonly at: number;
-  readonly length: number;
-}
+import type { Note, Synthesized } from './synth';
+import { SYNTH } from './synth';
 
 const WIN_TUNE = [523, 659, 784, 1047, 784, 1047, 1319];
 
@@ -67,17 +63,7 @@ const ROUGH = {
   dent: 'car_kick',
   pass: 'car_pass',
 } as const satisfies Record<string, Recorded>;
-export type Noise =
-  | keyof typeof PLAIN
-  | keyof typeof ROUGH
-  | 'draw'
-  | 'ring'
-  | 'boom'
-  | 'door'
-  | 'bell'
-  | 'shutter'
-  | 'splash'
-  | 'paddle';
+export type Noise = keyof typeof PLAIN | keyof typeof ROUGH | Synthesized | 'draw' | 'door';
 
 const isRough = (noise: Noise): noise is keyof typeof ROUGH => noise in ROUGH;
 const isPlain = (noise: Noise): noise is keyof typeof PLAIN => noise in PLAIN;
@@ -160,22 +146,11 @@ export class Sound {
   private blend(noise: Exclude<Noise, keyof typeof PLAIN | keyof typeof ROUGH>): void {
     if (noise === 'draw') this.draw();
     else if (noise === 'door') this.record('creak', 0.8);
-    else if (noise === 'shutter') for (const at of [0, 0.09]) this.noise(at, 0.04, 5200, 0.5);
-    else if (noise === 'splash' || noise === 'paddle') this.water(noise === 'splash');
-    else if (noise === 'bell')
-      this.tones([0, 0.09, 0.32, 0.41].map((at) => ({ pitch: 2350, at, length: 0.3 })));
-    else if (noise === 'boom') for (const at of [0.1, 1.7, 3.3]) this.noise(at, 0.7, 180, 0.7);
-    else
-      this.tones([
-        { pitch: 988, at: 0, length: 0.2 },
-        { pitch: 1319, at: 0.1, length: 0.35 },
-      ]);
-  }
-
-  /** 水聲：撲通跳下去，或手划過去 */
-  private water(big: boolean): void {
-    if (big) for (const pitch of [260, 900, 2600]) this.noise(0, 0.75, pitch, 0.5);
-    this.noise(big ? 0.12 : 0, big ? 0.9 : 0.32, big ? 1500 : 1100, big ? 0.35 : 0.16);
+    else {
+      const { hiss = [], notes = [], volume } = SYNTH[noise];
+      for (const [at, length, pitch, loud] of hiss) this.noise(at, length, pitch, loud);
+      this.tones(notes, volume);
+    }
   }
 
   /** 踩在磨石子地板上，用跑的比較大聲 */

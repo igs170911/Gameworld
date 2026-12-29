@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { depthAt } from '../pond';
+import { here } from '../terrain';
 import { bounceOff, groundAt } from './ground';
 
 export const GRAVITY = 70;
@@ -9,6 +11,8 @@ const STILL = 0.8;
 const SETTLE = 9;
 const UP = new THREE.Vector3(0, 1, 0);
 const THIN = 0.04;
+/** 水的阻力、浮力 */
+const WATER = { drag: 7, lift: 30 } as const;
 
 /** 一樣正在飛、正在滾的東西 */
 export interface Tumbler {
@@ -20,6 +24,8 @@ export interface Tumbler {
   readonly speed: THREE.Vector3;
   readonly spin: THREE.Vector3;
   readonly floats: boolean;
+  /** 掉到水裡會浮起來 */
+  readonly buoyant?: boolean;
   asleep: boolean;
 }
 
@@ -68,11 +74,29 @@ function turn({ mesh, spin }: Tumbler, dt: number): void {
   mesh.quaternion.premultiply(step).normalize();
 }
 
+/** 在埤塘的水面下 */
+export function submerged(at: THREE.Vector3): boolean {
+  const { pond, room } = here();
+  return pond !== undefined && depthAt(at) > 0 && at.y < room.floor + pond.water;
+}
+
+/** 在水裡：很快慢下來；浮得起來的就停在水面 */
+function wade({ mesh, speed, spin, buoyant }: Tumbler, dt: number): void {
+  const drag = Math.exp(-WATER.drag * dt);
+  speed.multiplyScalar(drag);
+  spin.multiplyScalar(drag);
+  if (!buoyant) return;
+  const { pond, room } = here();
+  const deep = room.floor + (pond?.water ?? 0) - mesh.position.y;
+  speed.y += (GRAVITY + Math.min(3, deep) * WATER.lift) * dt;
+}
+
 /** 往前算一小步；回傳這一步撞得多大力，沒撞到是 0 */
 export function tumble(body: Tumbler, dt: number): number {
   const { mesh, speed, spin } = body;
   const { position } = mesh;
   speed.y -= GRAVITY * dt;
+  if (submerged(position)) wade(body, dt);
   if (body.floats) {
     speed.y = Math.max(speed.y, -PAPER_FALL);
     speed.x *= Math.exp(-1.5 * dt);

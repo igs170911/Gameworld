@@ -8,6 +8,7 @@ import type { Family } from './family';
 import type { Move } from './mischief';
 import { Hello } from './hello';
 import { Journey } from './journey';
+import { Marksman } from './marksman';
 import { wireMoves } from './moves';
 import { Options } from './options';
 import { Pranks } from './pranks';
@@ -50,8 +51,10 @@ export function goWild({ stage, sound, family, controller }: Parts): {
   const hello = new Hello(stage, family);
   const options = new Options({ stage, deeds, brawl, pranks, wardrobe, driving });
   const journey = new Journey(world, brawl);
-  const roam = new Roam({ stage, sound, family, talk, brawl, options, journey, driving });
-  wireMoves({ stage, sound, roam, deeds, brawl, pranks, wardrobe, driving });
+  const marksman = new Marksman({ stage, brawl });
+  const parts = { stage, sound, brawl, driving, marksman };
+  const roam = new Roam({ ...parts, family, talk, options, journey });
+  wireMoves({ ...parts, roam, deeds, pranks, wardrobe });
   const update = (dt: number): void => {
     brawl.update(dt);
     pranks.update(dt);

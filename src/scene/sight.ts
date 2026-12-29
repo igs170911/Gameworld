@@ -8,6 +8,7 @@ import type { Aim } from './afoot';
 import { REACH } from './afoot';
 import { propOf } from './props/catalog';
 import type { Peek, Tabletop } from './tabletop';
+import type { Spot } from './terrain';
 import { thingOf } from './things';
 import type { Walker } from './walker';
 
@@ -30,6 +31,8 @@ export class Sight {
   /** 現在旁邊有哪些人 */
   actors: readonly Actor[];
   private readonly ray = new THREE.Raycaster();
+  /** 飛出去的東西用的 */
+  private readonly span = new THREE.Raycaster();
 
   constructor(
     private readonly camera: THREE.Camera,
@@ -78,6 +81,25 @@ export class Sight {
     if (solid && away < REACH && this.useful(solid.object.name)) return solid.object.name;
     const person = nearestPerson(this.actors, { x, z, yaw: heading + Math.PI });
     return person ?? this.town?.beside({ x, z }) ?? null;
+  }
+
+  /** 準心的視線，從你身邊開始算，你背後的東西擋不到 */
+  centre(me: Spot): THREE.Ray {
+    this.ray.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    const { origin, direction } = this.ray.ray;
+    const flat = Math.hypot(direction.x, direction.z);
+    const ahead = (me.x - origin.x) * direction.x + (me.z - origin.z) * direction.z;
+    const skip = flat > 0.1 ? Math.max(0, ahead / (flat * flat)) : 0;
+    return new THREE.Ray(origin.clone().addScaledVector(direction, skip), direction.clone());
+  }
+
+  /** 兩點之間最先碰到什麼 */
+  between(from: THREE.Vector3, to: THREE.Vector3): { part: string; point: THREE.Vector3 } | null {
+    const way = to.clone().sub(from);
+    this.span.set(from, way.clone().normalize());
+    this.span.far = way.length();
+    const solid = (this.town ?? this.home).hit(this.span);
+    return solid && { part: solid.object.name, point: solid.point };
   }
 
   private look(point: THREE.Vector2): THREE.Intersection | null {

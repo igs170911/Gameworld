@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { Pond } from '../pond';
 import type { Presence } from '../presence';
+import type { Spot } from '../terrain';
 import { FLOOR } from './ground';
-import { Splash } from './splash';
+import { Splash } from '../splash';
 import type { Weather } from './surface';
 import { Water } from './water';
 
@@ -50,6 +51,12 @@ export class Bathing {
     if (this.wait > 0) return;
     if (wet) this.stroke();
     else if (me.wet > DRIP.wet) this.drip();
+  }
+
+  /** 東西掉進水裡：濺起來，散開一圈 */
+  plunk({ x, z }: Spot, size: number): void {
+    this.splash.burst({ x, y: this.level, z }, Math.round(8 + size * 30), 10 + size * 14);
+    this.water.ripple({ x, z }, 0.3 + size * 0.7);
   }
 
   private plunge(): void {

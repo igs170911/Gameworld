@@ -8,6 +8,8 @@ import type { Outfit } from './outfit';
 import { Held } from './held';
 import { Layer } from './layer';
 import type { Cue, Gait, Gesture } from './performer';
+import { Brace } from './brace';
+import { Gadgets } from './gadgets';
 import { Performer } from './performer';
 
 /** 動作快做完就開始接下一個 */
@@ -15,6 +17,8 @@ const FADE = 0.22;
 const TURN = 14;
 /** 轉彎時身體往裡面傾、起跑往前傾、煞住往後仰 */
 const LEAN = { side: 0.0032, most: 0.13, ahead: 0.0016, run: 0.0022, ease: 7 } as const;
+/** 彈弓放手以後幾秒，才又捏著下一顆石頭 */
+const RELOAD = 0.45;
 /** 走、跑、蹲著走的腳步對得起來 */
 const STEPS: ReadonlySet<string> = new Set(['walk', 'run', 'sprint', 'sneak']);
 /** 這些關節算下半身；大腿接在腰椎上，所以腰椎也算 */
@@ -48,6 +52,8 @@ export interface Whereabouts {
   readonly gait: Gait;
   /** 腳離地板多高；沒寫就是站在地上 */
   readonly lift?: number;
+  /** 正倒退著走 */
+  readonly back?: boolean;
 }
 /** 兩手舉高扛東西時，這些關節不聽走路的動作 */
 const ARMS = ['arm', 'fore', 'hand'].flatMap((name) => [`${name}L`, `${name}R`]);
@@ -65,6 +71,11 @@ export class Figure {
   private readonly legs: Layer;
   private readonly torso: Layer;
   private readonly held: Held;
+  private readonly brace: Brace;
+  /** 彈弓、水槍 */
+  readonly gadgets: Gadgets;
+  /** 瞄準：往上看多少、上半身比腳多轉多少 */
+  aim: { readonly pitch: number; readonly twist: number } | null = null;
   private steps = '';
   private speed = 0;
   private readonly raised: readonly { bone: THREE.Object3D; turn: THREE.Quaternion }[];
@@ -79,16 +90,22 @@ export class Figure {
     this.face = new Face(model.body, model.meshes);
     this.hand = model.body.getObjectByName('finger20R');
     this.held = new Held(model.body.getObjectByName('handR'));
+    this.brace = new Brace(model.body, model.clips.get('idle'));
+    this.gadgets = new Gadgets((name) => model.body.getObjectByName(name));
+    this.group.add(this.gadgets.group);
     this.raised = this.findArms();
     for (const { material } of model.meshes)
-      if (material instanceof THREE.MeshStandardMaterial && material.envMap)
+      if (material instanceof THREE.MeshStandardMaterial && material.envMap) {
         this.held.lightBy(material.envMap);
+        this.gadgets.lightBy(material.envMap);
+      }
   }
 
   /** 換一個地方，反射的光也要換 */
   lightBy(surroundings: THREE.Texture): void {
     this.model.outfit.lightBy(surroundings);
     this.held.lightBy(surroundings);
+    this.gadgets.lightBy(surroundings);
     for (const { material } of this.model.meshes)
       if (material instanceof THREE.MeshStandardMaterial) material.envMap = surroundings;
   }
@@ -126,12 +143,27 @@ export class Figure {
     this.held.show(performer.doing);
     this.shade.visible = performer.posture !== 'table' && (place.lift ?? 0) >= 0;
     this.swing(place, dt);
-    this.follow(performer.cue(place.speed, place.gait));
+    const cue = performer.cue(place.speed, place.gait);
+    this.follow(place.back ? { ...cue, rate: -cue.rate } : cue);
     this.legs.blend(dt);
     this.torso.blend(dt);
     this.mixer.update(dt);
+    this.level(cue, dt);
     if (!this.lifting) return;
     for (const { bone, turn: up } of this.raised) bone.quaternion.copy(up);
+  }
+
+  /** 舉著瞄準：上半身轉過去，手上的玩具跟著 */
+  private level({ hold, upper }: Cue, dt: number): void {
+    const { aim, group, gadgets, performer } = this;
+    const aiming = hold === undefined ? null : aim;
+    this.brace.turn(aiming, dt);
+    gadgets.show(aiming && performer.aim);
+    if (!aiming) return;
+    const { x, y, z } = group.rotation;
+    const toward = new THREE.Euler(x - aiming.pitch, y + aiming.twist, z, 'YXZ');
+    const loose = upper === 'fireSling' && performer.since < RELOAD;
+    gadgets.follow(new THREE.Quaternion().setFromEuler(toward), loose);
   }
 
   private findArms(): { bone: THREE.Object3D; turn: THREE.Quaternion }[] {
@@ -163,6 +195,7 @@ export class Figure {
     this.steps = cue.clip;
     legs.follow(cue, onwards ? legs.phase : 0);
     if (cue.upper) torso.follow({ clip: cue.upper, rate: 1, once: true }, 0);
+    else if (cue.hold) torso.follow({ clip: cue.hold, rate: 1, once: false }, 0);
     else torso.follow(cue, STEPS.has(cue.clip) ? legs.phase : 0);
   }
 }

@@ -155,3 +155,31 @@ test('拿鞭炮丟出去、揮拳，惹火全家再坐回去打牌', async ({ pa
   await expect(page.locator('#street')).toBeHidden();
   expect(problems).toEqual([]);
 });
+
+test('瞄準、射彈弓、換水槍噴，再收起來', async ({ page }) => {
+  test.setTimeout(300_000);
+  const problems = collectProblems(page);
+  await open(page);
+  await page.locator('#look').click();
+  const [aim, hit, cross] = ['#aim', '#hit', '#cross'].map((id) => page.locator(id));
+  if (!aim || !hit || !cross) throw new Error('少了按鈕');
+  await expect(cross).toBeHidden();
+  // 自己的身體下載好才舉得起來
+  await expect(async () => {
+    if (await cross.isHidden()) await aim.click();
+    await expect(cross).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 60_000 });
+  await expect(hit).toHaveText('射');
+  await hit.click();
+  await frames(page, 40);
+  await page.locator('#act').click();
+  await expect(hit).toHaveText('噴');
+  await hit.hover();
+  await page.mouse.down();
+  await frames(page, 40);
+  await page.mouse.up();
+  await aim.click();
+  await expect(cross).toBeHidden();
+  await expect(page.locator('#act')).toHaveText('動作');
+  expect(problems).toEqual([]);
+});

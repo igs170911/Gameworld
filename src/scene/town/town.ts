@@ -96,6 +96,9 @@ async function crowd(me: Presence, { group, street, shadeAt, sky }: Setting) {
   bathing.onNoise = (kind) => {
     scuffle.onFracas({ kind });
   };
+  roadside.plunk = (at, size) => {
+    bathing.plunk(at, size);
+  };
   group.add(bathing.group, scuffle.group, ...folk.map(({ target }) => target));
   return { garage, roadside, folk, scuffle, bathing };
 }

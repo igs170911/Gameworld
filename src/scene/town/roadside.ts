@@ -38,6 +38,8 @@ const BUMPER = 2.4;
 /** 路邊能動的東西：雜物、停著的車、開過去的車 */
 export class Roadside implements Stock {
   onNoise: Stock['onNoise'] = () => undefined;
+  /** 東西掉進埤塘 */
+  plunk: NonNullable<Stock['plunk']> = () => undefined;
   /** 你正在騎哪一台 */
   private riding: Vehicle | null = null;
 

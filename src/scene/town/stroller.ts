@@ -68,6 +68,8 @@ export class Stroller extends Folk {
   }
 
   protected override change(phase: Phase, figure: Figure): void {
+    // 本來就站著，不用像坐著的人滑到椅子旁邊
+    if (phase === 'rising') this.spot = this.at;
     super.change(phase, figure);
     if (phase === 'leaving') this.spot = this.route[this.nearest()] ?? this.at;
   }

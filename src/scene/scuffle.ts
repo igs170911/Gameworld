@@ -29,6 +29,9 @@ const THROW = { ahead: 42, up: 12 } as const;
 /** 跑過去踢到東西多大力、隔多久才再踢 */
 const SHOVE = { force: 1.1, rest: 0.4 } as const;
 
+/** 水柱推得動多輕的東西、推多大力 */
+const JET = { light: 0.6, force: 3 } as const;
+
 /** 一個地方的人和東西 */
 interface Crew {
   readonly me: Presence;
@@ -101,18 +104,35 @@ export class Scuffle {
     this.hands.letGo(forward(this.me, 0).multiplyScalar(6));
   }
 
-  /** 往鏡頭看的方向丟；說了要丟誰就瞄準他 */
-  throw(seat?: Seat): boolean {
+  /** 往鏡頭看的方向丟；說了要丟誰就瞄準他。plan 是放手那一刻才算的速度 */
+  throw(seat?: Seat, plan?: () => THREE.Vector3): boolean {
     if (this.hands.held === null || !this.me.perform('throw')) return false;
     const toward = this.aimAt(seat);
     this.me.turnTo({ x: this.me.at.x + toward.x, z: this.me.at.z + toward.z });
     this.agenda.after(RELEASE, () => {
       if (this.stock.lit) this.stock.light?.();
-      const speed = toward.clone().setY(0).normalize().multiplyScalar(THROW.ahead);
-      this.hands.letGo(speed.setY(THROW.up + toward.y * THROW.ahead));
+      const level = toward.clone().setY(0).normalize().multiplyScalar(THROW.ahead);
+      this.hands.letGo(plan?.() ?? level.setY(THROW.up + toward.y * THROW.ahead));
       this.onFracas({ kind: 'whoosh' });
     });
     return true;
+  }
+
+  /** 石頭打中：瓷器破掉，其他的飛出去 */
+  pelt(name: string, force: THREE.Vector3): void {
+    const mishap = this.props.smash(name);
+    if (mishap) {
+      this.report(mishap);
+      return;
+    }
+    this.props.push(name, force, ME);
+    this.onFracas({ kind: 'landed', stuff: this.props.specOf(name).stuff, loud: 0.6 });
+  }
+
+  /** 水柱沖到：輕的東西會被沖走 */
+  wash(name: string, toward: THREE.Vector3): void {
+    if (this.props.specOf(name).mass > JET.light) return;
+    this.props.push(name, toward.multiplyScalar(JET.force), ME);
   }
 
   /** 全部收回原位：坐下來打牌、換地方的時候 */
@@ -139,7 +159,7 @@ export class Scuffle {
     const { over, me } = this;
     const people = this.folk.filter(({ temper }) => temper.awake);
     const heads = people.map(({ actor }) => ({ name: actor.name, at: actor.whereabouts }));
-    const dodging = isEvading(me.doing) || me.posture === 'crouch';
+    const dodging = isEvading(me.doing) || me.posture === 'crouch' || me.hidden;
     return over || dodging ? heads : [...heads, { name: ME, at: me.head }];
   }
 
@@ -170,7 +190,10 @@ export class Scuffle {
   private report(mishap: Mishap): void {
     if (mishap.kind === 'broke') this.onFracas({ kind: 'broke' });
     else if (mishap.kind === 'landed') this.onFracas(mishap);
-    else if (mishap.target === ME) this.combat.guard.pelted();
+    else if (mishap.kind === 'sank') {
+      this.stock.plunk?.(mishap.at, mishap.size);
+      this.onFracas({ kind: 'plop' });
+    } else if (mishap.target === ME) this.combat.guard.pelted();
     else {
       const folk = this.folk.find(({ actor }) => actor.name === mishap.target);
       if (folk) this.combat.hurt(folk, mishap.mass, 'thing');

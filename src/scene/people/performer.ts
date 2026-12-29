@@ -1,92 +1,6 @@
-export type Gait = 'walk' | 'run' | 'sprint' | 'sneak';
-export type Posture =
-  | 'stand'
-  | 'crouch'
-  | 'rest'
-  | 'ground'
-  | 'lean'
-  | 'guard'
-  | 'cower'
-  | 'down'
-  | 'lying'
-  | 'block'
-  | 'table';
-/** 坐在牌桌邊的小動作 */
-export type Fidget =
-  | 'tableEase'
-  | 'tableLook'
-  | 'tableScratch'
-  | 'tableFace'
-  | 'tableHair'
-  | 'tableThink'
-  | 'tableYawn'
-  | 'tableNervous'
-  | 'tableShrug'
-  | 'tableLaugh'
-  | 'tableCheer'
-  | 'tableClap'
-  | 'tableAngry'
-  | 'tableTalk'
-  | 'tableToss';
-/** 做一次就停的動作 */
-export type Gesture =
-  | Fidget
-  | 'jump'
-  | 'leap'
-  | 'vault'
-  | 'hoist'
-  | 'climb'
-  | 'land'
-  | 'yank'
-  | 'pick'
-  | 'throw'
-  | 'reach'
-  | 'drink'
-  | 'soda'
-  | 'smoke'
-  | 'phone'
-  | 'text'
-  | 'photo'
-  | 'selfie'
-  | 'salute'
-  | 'thumb'
-  | 'nod'
-  | 'refuse'
-  | 'groove'
-  | 'silly'
-  | 'settle'
-  | 'rise'
-  | 'stretch'
-  | 'dance'
-  | 'wave'
-  | 'look'
-  | 'shift'
-  | 'scratch'
-  | 'clap'
-  | 'shrug'
-  | 'talk'
-  | 'scold'
-  | 'laugh'
-  | 'cheer'
-  | 'punch'
-  | 'hook'
-  | 'kick'
-  | 'jab'
-  | 'highKick'
-  | 'shove'
-  | 'parry'
-  | 'dodge'
-  | 'dodgeL'
-  | 'dodgeR'
-  | 'choke'
-  | 'choked'
-  | 'stagger'
-  | 'flung'
-  | 'roll'
-  | 'flinch'
-  | 'getUp'
-  | 'standUp'
-  | 'sitDown';
+import type { Gait, Gesture, Posture, Stance } from './gestures';
+
+export type { Fidget, Gait, Gesture, Posture } from './gestures';
 
 /** 錄的時候每秒走多遠；播快一點或慢一點，腳才不會在地上滑 */
 const RECORDED: Record<Gait, number> = { walk: 13.7, run: 28.7, sprint: 58.4, sneak: 7.9 };
@@ -99,7 +13,7 @@ const ON_THE_MOVE: ReadonlySet<Gesture> = new Set([
 const CARRIED: ReadonlySet<Gesture> = new Set([
   ...(['wave', 'laugh', 'cheer', 'clap', 'shrug', 'talk', 'scold', 'drink', 'scratch'] as const),
   ...(['soda', 'smoke', 'phone', 'text', 'photo', 'selfie', 'salute', 'thumb'] as const),
-  ...(['nod', 'refuse'] as const),
+  ...(['nod', 'refuse', 'fireSling'] as const),
 ]);
 /** 這些一走動就不做了 */
 const IDLING: ReadonlySet<Gesture> = new Set([
@@ -122,6 +36,8 @@ const HOLDS: Record<Posture, string> = {
   block: 'block',
   table: 'table',
 };
+/** 瞄準時上半身擺什麼 */
+const STANCES: Record<Stance, string> = { sling: 'aimSling', gun: 'aimGun', toss: 'aimToss' };
 /** 這些姿勢不會動 */
 const FIXED: ReadonlySet<Posture> = new Set([
   ...(['rest', 'ground', 'lean', 'cower', 'down', 'lying', 'block', 'table'] as const),
@@ -143,6 +59,8 @@ export interface Cue {
   readonly once: boolean;
   /** 上半身另外做的動作 */
   readonly upper?: Gesture;
+  /** 上半身一直擺著的樣子 */
+  readonly hold?: string;
 }
 
 /** 決定角色現在該播哪個動作。沒有畫面，可以直接測試 */
@@ -152,12 +70,17 @@ export class Performer {
   airborne = false;
   /** 在水裡：游、潛；踩得到底是 null */
   swimming: 'swim' | 'dive' | null = null;
+  /** 正在瞄準 */
+  aim: Stance | null = null;
   private gesture: { readonly name: Gesture; left: number } | null = null;
+  /** 這個動作做了幾秒 */
+  since = 0;
 
   /** 做一個動作；seconds 是這個動作多長 */
   perform(name: Gesture, seconds: number): void {
     if (this.posture === 'crouch') this.posture = 'stand';
     this.gesture = { name, left: seconds };
+    this.since = 0;
   }
 
   /** 正在做要站好的動作，不能走 */
@@ -184,6 +107,7 @@ export class Performer {
   }
 
   update(dt: number): void {
+    this.since += dt;
     if (!this.gesture) return;
     this.gesture.left -= dt;
     if (this.gesture.left <= 0) this.gesture = null;
@@ -212,6 +136,17 @@ export class Performer {
     return this.doing && CARRIED.has(this.doing) ? { ...tread, upper: this.doing } : tread;
   }
 
+  /** 舉著瞄準：腳照走，手不放下來 */
+  private level(aim: Stance, speed: number, gait: Gait): Cue {
+    const hold = STANCES[aim];
+    const legs =
+      speed > STILL
+        ? { clip: gait, rate: speed / RECORDED[gait] }
+        : { clip: HOLDS[this.posture], rate: 1 };
+    const cue = { ...legs, once: false, hold };
+    return this.doing ? { ...cue, upper: this.doing } : cue;
+  }
+
   /** speed 是現在實際移動多快 */
   cue(speed: number, gait: Gait): Cue {
     return this.swimming && !this.down
@@ -219,8 +154,15 @@ export class Performer {
       : this.ashore(speed, gait);
   }
 
+  /** 手正舉著瞄準；翻滾、往下掉、倒地的時候就先放下 */
+  private get levelled(): Stance | null {
+    const { aim, doing } = this;
+    return this.falling || this.down || (doing && !CARRIED.has(doing)) ? null : aim;
+  }
+
   private ashore(speed: number, gait: Gait): Cue {
-    const { posture } = this;
+    const { posture, levelled } = this;
+    if (levelled) return this.level(levelled, speed, gait);
     if (this.falling) return { clip: 'air', rate: 1, once: false };
     const moving = speed > STILL && !FIXED.has(posture);
     if (moving) this.stopIdling();

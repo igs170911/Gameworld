@@ -10,6 +10,7 @@ import type { Spot } from './terrain';
 import { here } from './terrain';
 import type { Wish } from './stride';
 import { speedFor, Stride } from './stride';
+import { Sidle } from './sidle';
 import { Swim } from './swim';
 import { EYE, HEAD } from './view';
 
@@ -52,6 +53,8 @@ export class Walker {
   speed = 0;
   /** 身體面向哪裡，0 是背對牌桌那面牆的反方向（+z） */
   private readonly stride = new Stride();
+  /** 橫著走、貼著牆走 */
+  readonly sidle = new Sidle(this.stride);
   /** 站在高處、掉下去 */
   readonly fall = new Fall();
   /** 翻牆、爬上去 */
@@ -82,6 +85,10 @@ export class Walker {
 
   get lift(): number {
     return this.fall.lift;
+  }
+
+  get back(): boolean {
+    return this.sidle.back;
   }
 
   get gait(): Gait {
@@ -181,7 +188,7 @@ export class Walker {
     }
     const { x, z } = this.at;
     if (this.dashing > 0) this.tumble(dt);
-    else this.move(this.stride.step(this.wish(ahead, aside, yaw), this.crouched, dt));
+    else this.move(this.sidle.step(this.wish(ahead, aside, yaw), this, dt));
     this.speed = Math.hypot(this.at.x - x, this.at.z - z) / dt;
     this.stride.bump(this.speed);
     this.fall.update(this.at, dt, this.swim.update(this.at, dt));

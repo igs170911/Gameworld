@@ -4,11 +4,13 @@ import type { PropSpec, Stuff } from './catalog';
 import { specFor } from './catalog';
 import { Shards } from './shards';
 import type { Tumbler } from './tumble';
-import { sizeOf, tumble } from './tumble';
+import { sizeOf, submerged, tumble } from './tumble';
 
 /** 打破的門檻、會發出聲音的門檻 */
 const BREAKS = 17;
 const LOUD = 7;
+/** 掉多快進水才會濺起來 */
+const SPLASHY = 15;
 /** 打得到人的速度和距離 */
 const HARMFUL = 13;
 const NEAR = 2;
@@ -19,6 +21,7 @@ const LOOSE: PropSpec = { stuff: 'soft', mass: 0.6 };
 export type Mishap =
   | { readonly kind: 'broke'; readonly name: string }
   | { readonly kind: 'landed'; readonly stuff: Stuff; readonly loud: number }
+  | { readonly kind: 'sank'; readonly at: Spot3; readonly size: number }
   | {
       readonly kind: 'hit';
       readonly target: string;
@@ -140,7 +143,9 @@ export class Props {
       }
       const hit = strikes(body, targets);
       if (hit) mishaps.push(hit);
+      const above = !submerged(body.mesh.position) && body.speed.y < -SPLASHY;
       const impact = tumble(body, dt);
+      if (above && submerged(body.mesh.position)) mishaps.push(sink(body));
       const mishap = this.landing(name, body, impact);
       if (mishap) mishaps.push(mishap);
     }
@@ -172,6 +177,7 @@ export class Props {
       speed: new THREE.Vector3(),
       spin: new THREE.Vector3(),
       floats: spec.stuff === 'paper',
+      buoyant: spec.stuff !== 'china' && spec.stuff !== 'metal',
       home: mesh.matrix.clone(),
       asleep: false,
       thrower: '',
@@ -181,6 +187,12 @@ export class Props {
     this.bodies.set(name, body);
     return body;
   }
+}
+
+/** 撲通一聲掉進水裡 */
+function sink({ mesh, half }: Body): Mishap {
+  const { x, y, z } = mesh.position;
+  return { kind: 'sank', at: { x, y, z }, size: Math.min(1, half.length() / 3) };
 }
 
 function strikes(body: Body, targets: readonly Target[]): Mishap | null {

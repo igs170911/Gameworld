@@ -1,9 +1,14 @@
 import * as THREE from 'three';
-import type { Weather } from './surface';
+
+/** 時間，和天色多暗 */
+interface Clock {
+  readonly time: { value: number };
+  readonly dusk: { value: number };
+}
 
 /** 同時最多幾滴水 */
-const DROPS = 260;
-const GRAVITY = 90;
+const DROPS = 420;
+export const FALL = 90;
 
 const vertexShader = `
 attribute vec3 speed;
@@ -13,10 +18,10 @@ varying float vLeft;
 void main() {
   float age = time - born.x;
   vLeft = clamp(1.0 - age / born.y, 0.0, 1.0) * step(0.0, age);
-  vec3 at = position + speed * age - vec3(0.0, ${GRAVITY / 2}.0, 0.0) * age * age;
+  vec3 at = position + speed * age - vec3(0.0, ${FALL / 2}.0, 0.0) * age * age;
   vec4 seen = viewMatrix * vec4(at, 1.0);
   gl_Position = projectionMatrix * seen;
-  gl_PointSize = vLeft > 0.0 ? clamp(170.0 / -seen.z, 1.2, 9.0) * mix(0.5, 1.0, vLeft) : 0.0;
+  gl_PointSize = vLeft > 0.0 ? clamp(190.0 / -seen.z, 1.6, 11.0) * mix(0.5, 1.0, vLeft) : 0.0;
 }`;
 
 const fragmentShader = `
@@ -43,7 +48,7 @@ export class Splash {
   private readonly born = new THREE.BufferAttribute(new Float32Array(DROPS * 2).fill(-9), 2);
   private next = 0;
 
-  constructor(private readonly weather: Weather) {
+  constructor(private readonly weather: Clock) {
     const { time, dusk } = weather;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', this.place);
@@ -66,11 +71,20 @@ export class Splash {
       const [turn, far] = [Math.random() * Math.PI * 2, Math.random()];
       const [ux, uz] = [Math.cos(turn), Math.sin(turn)];
       const [up, out] = [high * (0.35 + 0.65 * Math.random()), high * 0.45 * far];
-      this.place.setXYZ(this.next, x + ux * far * wide, y, z + uz * far * wide);
-      this.speed.setXYZ(this.next, ux * out, up, uz * out);
-      this.born.setXY(this.next, this.weather.time.value, (up * 2) / GRAVITY + 0.12);
-      this.next = (this.next + 1) % DROPS;
+      this.fly(
+        { x: x + ux * far * wide, y, z: z + uz * far * wide },
+        { x: ux * out, y: up, z: uz * out },
+        (up * 2) / FALL + 0.12,
+      );
     }
+  }
+
+  /** 一滴水從這裡飛出去，飛幾秒、過多久才出發 */
+  fly(from: Burst, speed: Burst, seconds: number, delay = 0): void {
+    this.place.setXYZ(this.next, from.x, from.y, from.z);
+    this.speed.setXYZ(this.next, speed.x, speed.y, speed.z);
+    this.born.setXY(this.next, this.weather.time.value + delay, seconds);
+    this.next = (this.next + 1) % DROPS;
     for (const attribute of [this.place, this.speed, this.born]) attribute.needsUpdate = true;
   }
 }

@@ -15,6 +15,7 @@ import type { Family } from './family';
 import { nameOf } from './narration';
 import type { Options } from './options';
 import type { Journey } from './journey';
+import type { Marksman } from './marksman';
 import type { Talk } from './talk';
 import { reactTo, VERBS } from './touches';
 
@@ -31,6 +32,7 @@ interface World {
   readonly family: Family;
   readonly journey: Journey;
   readonly driving: Driving;
+  readonly marksman: Marksman;
 }
 
 /** 站起來走動、坐回位子，還有摸家裡的東西 */
@@ -44,12 +46,13 @@ export class Roam {
   private readonly family: Family;
   private readonly journey: Journey;
   private readonly driving: Driving;
+  private readonly marksman: Marksman;
   private frame = 0;
   private near: string | null = null;
   /** 正要走過去用的東西 */
   private errand: string | null = null;
 
-  constructor({ stage, sound, talk, brawl, options, family, journey, driving }: World) {
+  constructor({ stage, sound, talk, brawl, options, family, journey, driving, marksman }: World) {
     this.stage = stage;
     this.sound = sound;
     this.talk = talk;
@@ -58,6 +61,7 @@ export class Roam {
     this.family = family;
     this.journey = journey;
     this.driving = driving;
+    this.marksman = marksman;
     find('poke').addEventListener('click', () => {
       if (this.driving.on) this.driving.leave();
       else if (this.near) this.use(this.near);
@@ -79,6 +83,7 @@ export class Roam {
     this.stage.setMode(this.walking ? 'walk' : 'seat');
     this.stage.setHandVisible(!this.walking);
     find('poke').hidden = true;
+    this.marksman.label();
     if (this.walking && Math.random() < CHAT_CHANCE)
       this.family.chat([speak(someone(Math.random), 'wandering', Math.random)]);
   }
@@ -86,6 +91,11 @@ export class Roam {
   /** x 和 y 是 0 到 1 */
   tap(x: number, y: number): void {
     if (this.brawl.busy || this.driving.on) return;
+    // 瞄準的時候，點畫面就是發射
+    if (this.marksman.fire(true)) {
+      this.marksman.fire(false);
+      return;
+    }
     if (!this.walking) {
       this.respond(this.stage.tap(x, y));
       return;
@@ -110,6 +120,7 @@ export class Roam {
     const empty = this.stage.scuffle.hands.held === null;
     find('throw').hidden = find('drop').hidden = empty;
     this.hint();
+    this.marksman.label();
   }
 
   /** 跳的按鈕現在會做什麼、還有多少力氣可以衝 */

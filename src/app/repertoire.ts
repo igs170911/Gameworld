@@ -6,6 +6,7 @@ import type { TalkChoice } from '../ui/talkMenu';
 import { choice, closeTalk, showTalk } from '../ui/talkMenu';
 import type { Brawl } from './brawl';
 import type { Deeds } from './deeds';
+import type { Marksman } from './marksman';
 import type { Pranks } from './pranks';
 import type { Wardrobe } from './wardrobe';
 
@@ -48,6 +49,7 @@ export interface Repertoire {
   readonly brawl: Brawl;
   readonly pranks: Pranks;
   readonly wardrobe: Wardrobe;
+  readonly marksman: Marksman;
 }
 
 /** 坐在地上、靠牆 */
@@ -58,6 +60,21 @@ function rests({ me, outing }: Stage): TalkChoice[] {
     }),
     choice('靠牆', () => {
       if (!me.lounge('lean')) showNote('旁邊沒有牆可以靠，走近一點');
+    }),
+  ];
+}
+
+/** 彈弓、水槍，還有躲起來 */
+function toys({ marksman }: Repertoire): TalkChoice[] {
+  return [
+    choice('彈弓', () => {
+      marksman.draw('sling');
+    }),
+    choice('水槍', () => {
+      marksman.draw('gun');
+    }),
+    choice('躲起來', () => {
+      marksman.hide();
     }),
   ];
 }
@@ -90,7 +107,7 @@ function open(world: Repertoire, page: number): void {
   const pages = [
     ['日常', [...wardrobe.quick(), ...list(DAILY), ...rests(stage)]],
     ['打招呼', list(GREETINGS)],
-    ['好玩的', [...list(FUN), ...wild]],
+    ['好玩的', [...toys(world), ...list(FUN), ...wild]],
   ] as const;
   const [title, choices] = pages[page] ?? pages[0];
   showTalk(title, choices, {

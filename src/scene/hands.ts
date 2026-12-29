@@ -1,13 +1,9 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
+import { gripOf } from './grip';
 import type { Presence } from './presence';
 import type { Props } from './props/props';
 
-/** 東西在手心的哪裡，從指根量 */
-const GRIP = new THREE.Vector3(0.3, -0.1, 0.05);
 export const ME = 'me';
-
-/** 指根 → 手心握住的位置 */
-export const gripOf = (hand: THREE.Object3D): THREE.Vector3 => hand.localToWorld(GRIP.clone());
 
 /** 你手上拿的東西：小的握在手裡，大的舉過頭 */
 export class Hands {

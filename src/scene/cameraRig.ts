@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Closeup, LEVEL } from './closeup';
 import { roomBehind } from './follow';
 import { lookout } from './pond';
 import type { Spot } from './terrain';
@@ -42,6 +43,8 @@ export class CameraRig {
   readonly walker = new Walker();
   /** 正在做要站好的動作 */
   frozen = false;
+  /** 瞄準時拉近 */
+  private readonly closeup = new Closeup();
   private mode: ViewMode = 'title';
   private size = { width: 1, height: 1 };
   private insets = NONE;
@@ -89,6 +92,19 @@ export class CameraRig {
     this.yaw = 0;
     this.tilt = 0;
     this.frame();
+  }
+
+  /** 舉起來瞄準：貼近肩膀，從右邊或左邊看；null 是放下來 */
+  aim(side: 1 | -1 | null): void {
+    const { closeup } = this;
+    if (side !== null && !closeup.on) this.tilt = LEVEL - this.framing.pitch;
+    closeup.on = side !== null;
+    closeup.side = side ?? closeup.side;
+  }
+
+  /** 現在往哪裡看 */
+  get gaze(): { readonly pitch: number; readonly yaw: number } {
+    return { pitch: this.now.pitch, yaw: this.now.yaw };
   }
 
   /** 看得到多遠；外面很大，近的地方就不用太細 */
@@ -143,6 +159,17 @@ export class CameraRig {
     this.dragging = 0.12;
   }
 
+  /** 手還在拖 */
+  get held(): boolean {
+    return this.dragging > 0;
+  }
+
+  /** 自己慢慢轉過去：從現在的角度再轉多少 */
+  pan(yaw: number, tilt: number): void {
+    this.yaw = this.now.yaw + yaw;
+    this.tilt = this.now.pitch + tilt - this.framing.pitch;
+  }
+
   /** 兩指捏、滾輪：拉近拉遠 */
   zoom(times: number): void {
     this.zoomed = THREE.MathUtils.clamp(this.zoomed * times, ZOOM.near, ZOOM.far);
@@ -152,21 +179,22 @@ export class CameraRig {
     const { now, framing, camera, walker } = this;
     if (this.mode === 'walk' && !this.frozen)
       walker.step(this.push.ahead, this.push.aside, now.yaw, dt);
-    if (this.mode === 'walk') this.settle(dt);
+    if (this.mode === 'walk' && !this.closeup.on) this.settle(dt);
     this.rising = Math.max(0, this.rising - dt);
     const ease = 1 - Math.exp(-dt * (this.rising > 0 ? PACE.rising : PACE.walking));
     this.dragging = Math.max(0, this.dragging - dt);
+    this.closeup.update(dt);
     const turn = this.dragging > 0 ? 1 - Math.exp(-dt * GRIP) : ease;
     now.yaw += (this.yaw - now.yaw) * turn;
     now.pitch += (framing.pitch + this.tilt - now.pitch) * turn;
     const rush = 1 + (RUSH.wider * Math.min(RUSH.full, walker.speed)) / RUSH.full;
-    now.spread += (framing.spread * rush - now.spread) * ease * 0.6;
+    now.spread += (framing.spread * rush * this.closeup.spread - now.spread) * ease * 0.6;
     now.zoom += (this.zoomed - now.zoom) * ease;
     now.head.lerp(new THREE.Vector3(walker.at.x, walker.head, walker.at.z), ease);
     now.behind += ((this.mode === 'walk' ? 1 : 0) - now.behind) * ease;
     camera.rotation.set(now.pitch, now.yaw, 0);
     now.tight += (this.crowding() * now.behind - now.tight) * ease;
-    camera.rotation.x -= CROWDED.bow * now.tight;
+    camera.rotation.x -= CROWDED.bow * now.tight * (1 - this.closeup.share);
     this.stepBack(now.behind);
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(now.spread));
     camera.updateProjectionMatrix();
@@ -200,16 +228,19 @@ export class CameraRig {
   /** 鏡頭從頭的位置往後退，碰到牆就靠近一點 */
   private stepBack(share: number): void {
     const { camera, now } = this;
-    const right = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation);
     const back = new THREE.Vector3(0, 0, 1).applyEuler(camera.rotation);
     const { mount } = this.walker;
     const { skin } = BEHIND;
     // 車子比人大，退遠一點，也不用偏到旁邊
-    const { distance, shoulder } = mount ? { distance: mount.distance, shoulder: 0 } : BEHIND;
-    const aside = roomBehind(now.head, right, shoulder * share);
+    const { distance, shoulder } = mount
+      ? { distance: mount.distance * now.zoom, shoulder: 0 }
+      : this.closeup.stand(BEHIND.distance * now.zoom, BEHIND.shoulder);
+    const right = new THREE.Vector3(Math.sign(shoulder), 0, 0).applyEuler(camera.rotation);
+    const aside = roomBehind(now.head, right, Math.abs(shoulder) * share);
     const start = now.head.clone().addScaledVector(right, aside);
-    start.y += roomBehind(start, UP, CROWDED.lift * now.tight);
-    const away = distance * now.zoom * share;
+    start.y += this.closeup.lift;
+    start.y += roomBehind(start, UP, CROWDED.lift * now.tight * (1 - this.closeup.share));
+    const away = distance * share;
     const far = Math.max(0, roomBehind(start, back, away + skin) - skin * share);
     camera.position.copy(start).addScaledVector(back, far);
     camera.position.y = Math.max(camera.position.y, lookout(camera.position));
@@ -218,7 +249,7 @@ export class CameraRig {
   private frame(): void {
     const { width, height } = this.size;
     this.framing = frameView(this.mode, this.size, this.insets);
-    const inset = this.mode === 'seat' ? this.insets : NONE;
-    this.camera.setViewOffset(width, height, 0, (inset.bottom - inset.top) / 2, width, height);
+    const { top, bottom } = this.mode === 'seat' ? this.insets : NONE;
+    this.camera.setViewOffset(width, height, 0, (bottom - top) / 2, width, height);
   }
 }

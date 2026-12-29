@@ -20,7 +20,7 @@ export default defineConfig({
         'src/scene/handLayout.ts',
         'src/scene/{view,cast,walker,collide,terrain,nearby,follow,route}.ts',
         'src/scene/people/{performer,habits}.ts',
-        'src/scene/{fists,parkour,fall,breath,routine,combat,guard,knock,lounge,pond,swim}.ts',
+        'src/scene/{fists,parkour,fall,breath,routine,combat,guard,knock,lounge,pond,swim,ballistics,cover,sidle,closeup}.ts',
         'src/scene/town/hijack.ts',
         'src/scene/props/{catalog,ground,tumble,pieces,props}.ts',
         'src/street/**',

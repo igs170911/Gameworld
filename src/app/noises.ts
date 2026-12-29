@@ -19,4 +19,7 @@ export const STREET = {
   blocked: 'thud',
   splash: 'splash',
   paddle: 'paddle',
+  plop: 'plop',
+  twang: 'twang',
+  squirt: 'squirt',
 } as const satisfies Record<string, Noise>;

@@ -10,10 +10,14 @@ export type Fracas =
     }
   | {
       /** 水聲 */
-      readonly kind: 'splash' | 'paddle';
+      readonly kind: 'splash' | 'paddle' | 'plop';
+    }
+  | {
+      /** 彈弓、水槍 */
+      readonly kind: 'twang' | 'squirt';
     }
   | { readonly kind: 'landed'; readonly stuff: Stuff; readonly loud: number }
   | { readonly kind: 'struck'; readonly seat: Seat; readonly by: 'fist' | 'thing' }
-  | { readonly kind: 'shoved' | 'grabbed'; readonly seat: Seat }
+  | { readonly kind: 'shoved' | 'grabbed' | 'drenched'; readonly seat: Seat }
   | { readonly kind: 'rammed'; readonly heading: number }
   | { readonly kind: 'temper'; readonly seat: Seat; readonly what: Outburst };

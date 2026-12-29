@@ -9,9 +9,12 @@ import { gatherFamily } from './family';
 import type { Home } from './home';
 import { roomLights } from './lights';
 import { Outing } from './outing';
+import { painter } from './painter';
 import { Presence } from './presence';
 import { Quality } from './quality';
 import type { Fracas } from './fracas';
+import { Aiming } from './aiming';
+import { regard } from './regard';
 import type { Scuffle } from './scuffle';
 import { Sight } from './sight';
 import type { Tabletop } from './tabletop';
@@ -22,8 +25,6 @@ import type { Insets, ViewMode } from './view';
 const MAX_DT = 0.05;
 /** 你找路人說話，他最多站著等多久 */
 const LISTEN = 12;
-/** 多近才會注意到你 */
-const NOTICE = 60;
 
 /** 點到什麼：家裡的東西、某個人、別人的牌，或走過去的地板 */
 export type Tap = Touch | { readonly thing: 'person'; readonly seat: Seat } | { thing: 'peek' };
@@ -47,6 +48,8 @@ export class Stage {
   private away: ReadonlySet<Seat> = new Set();
   /** 走動時的你 */
   readonly me: Presence;
+  /** 瞄準、彈弓水槍、掩護 */
+  readonly aiming: Aiming;
   /** 出門、回家 */
   readonly outing: Outing;
   private showHand = false;
@@ -56,10 +59,7 @@ export class Stage {
     home: Home,
     private readonly tabletop: Tabletop,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
-    this.renderer.autoClear = false;
+    this.renderer = painter(canvas);
     const lights = roomLights();
     this.quality = new Quality(this.renderer);
     this.quality.light(lights.lamp);
@@ -89,6 +89,8 @@ export class Stage {
       family: home.actors,
       onSun: this.quality.light,
     });
+    this.aiming = new Aiming({ me, rig, sight, ring: () => this.scuffle });
+    this.scene.add(this.aiming.shots.group);
   }
 
   /** 打架、拿東西、丟東西：在家是家人，出門是路人 */
@@ -114,6 +116,7 @@ export class Stage {
   }
 
   setMode(mode: ViewMode): void {
+    this.aiming.reset();
     this.rig.setMode(mode);
   }
 
@@ -213,15 +216,9 @@ export class Stage {
     return dt;
   }
 
-  /** 家人看著走動的你，坐著打牌時講話才看你；蹲在背後就沒發現 */
+  /** 大家看著你 */
   watch(walking: boolean): void {
-    for (const actor of this.scuffle.actors) {
-      const sneaking = this.me.posture === 'crouch' && this.me.behind(actor);
-      const { x, z } = actor.whereabouts;
-      const near = Math.hypot(x - this.me.at.x, z - this.me.at.z) < NOTICE;
-      const caring = walking ? near && !sneaking : actor.talking || actor.mood !== 'calm';
-      actor.lookAt(caring ? this.rig.head : null);
-    }
+    regard(this.scuffle.actors, this.me, this.rig.head, walking);
   }
 
   /** 有人離開位子或坐回來，桌上的東西跟著變 */
@@ -240,6 +237,7 @@ export class Stage {
 
   private animate(time: number, dt: number): void {
     this.rig.update(dt);
+    this.aiming.update(dt, this.outing.gloomy);
     this.me.update(dt);
     this.outing.update(time, dt);
     this.scuffle.update(dt, time);
