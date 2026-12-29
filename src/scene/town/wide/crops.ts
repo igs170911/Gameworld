@@ -27,11 +27,11 @@ interface Crop {
 
 /** 每種地長什麼 */
 const CROPS: Partial<Record<Land, Crop>> = {
-  young: { sprite: 'sward', high: 4.5, wide: 14, tint: [0.66, 0.86, 0.44], thick: 1 },
-  ripe: { sprite: 'sward', high: 8, wide: 14, tint: [1.35, 1, 0.48], thick: 1 },
+  young: { sprite: 'sward', high: 7.5, wide: 14, tint: [0.66, 0.86, 0.44], thick: 1 },
+  ripe: { sprite: 'sward', high: 9, wide: 14, tint: [1.35, 1, 0.48], thick: 1 },
   stubble: { sprite: 'clump', high: 2.6, wide: 6, tint: [1.25, 0.95, 0.55], thick: 0.45 },
   veg: { sprite: 'bush', high: 5, wide: 6.5, tint: [0.8, 1.05, 0.6], thick: 0.7 },
-  weeds: { sprite: 'clump', high: 4.5, wide: 10, tint: [0.8, 0.8, 0.52], thick: 0.75 },
+  weeds: { sprite: 'clump', high: 7, wide: 11, tint: [0.8, 0.8, 0.52], thick: 0.75 },
   wood: { sprite: 'clump', high: 6, wide: 9, tint: [0.5, 0.62, 0.4], thick: 0.35 },
   bare: { sprite: 'clump', high: 3.4, wide: 6, tint: [0.9, 0.85, 0.6], thick: 0.16 },
   flood: { sprite: 'clump', high: 3, wide: 4, tint: [0.7, 1, 0.45], thick: 0.3 },
