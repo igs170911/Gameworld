@@ -4,6 +4,7 @@ import { CLOTHES } from './clothes';
 import type { Wig } from './hair';
 import { isSkinned, openModel } from './open';
 import { clothSkin } from './skin';
+import { yieldTo } from './yield';
 
 const MODELS = import.meta.glob<string>('./assets/wear/*.glb', {
   import: 'default',
@@ -84,6 +85,13 @@ export class Outfit {
     const mine = bones.map(({ name }) => this.body.getObjectByName(name) as THREE.Bone);
     mesh.bind(new THREE.Skeleton(mine, boneInverses), mesh.bindMatrix);
     mesh.material = material;
+    const give = yieldTo(mesh, CLOTHES[id].slot);
+    const full = give.value;
+    // 穿短褲時襪子在小腿外面，不用讓
+    if (CLOTHES[id].slot === 'shoes')
+      mesh.onBeforeRender = (): void => {
+        give.value = this.wanted.get('bottom') === 'shorts' ? 0 : full;
+      };
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     return mesh;
