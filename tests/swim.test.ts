@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { knockback } from '../src/scene/knock';
 import { LIVING_ROOM_GROUND } from '../src/scene/livingRoomGround';
 import { Performer } from '../src/scene/people/performer';
-import { bedAt, depthAt, floatAt, inside, lookout } from '../src/scene/pond';
+import { bedAt, depthAt, floatAt, lookout } from '../src/scene/pond';
 import { groundAt } from '../src/scene/props/ground';
 import type { Spot } from '../src/scene/terrain';
 import { arrive } from '../src/scene/terrain';
@@ -25,7 +25,7 @@ beforeEach(() => {
 
 describe('埤塘', () => {
   it('岸上是平的，斜下去到底，中間最深', () => {
-    expect(inside(POND, SHORE)).toBeLessThan(0);
+    expect(POND.within(SHORE)).toBeLessThan(0);
     expect(bedAt(SHORE)).toBe(0);
     expect(bedAt(from(115))).toBeLessThan(-5);
     expect(bedAt(MIDDLE)).toBe(-POND.deep);

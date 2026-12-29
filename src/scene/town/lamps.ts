@@ -36,11 +36,40 @@ const hang = ([ahead, aside, high]: Hung): THREE.Vector3 => {
 /** 看得到燈泡和光暈的 */
 export const BULBS: readonly THREE.Vector3[] = POSTS.map(hang);
 export const LANTERNS: readonly THREE.Vector3[] = PAIR.map(hang);
-/** 會把旁邊照亮的 */
+/** 手工那條街上，會把旁邊照亮的 */
 export const LAMPS: readonly THREE.Vector3[] = [...BULBS, hang(ALTAR)];
+/** 著色器一次只算得動這麼多盞：離你最近的這幾盞，走遠了就換 */
+export const LIT: readonly THREE.Vector3[] = LAMPS.map((lamp) => lamp.clone());
+
+/** 光暈看得到多遠 */
+const SEEN = 3000;
+
+/** 整個小鎮的路燈 */
+export class Lights {
+  /** 看得到光暈的燈泡 */
+  bulbs: readonly THREE.Vector3[] = BULBS;
+  private readonly all: readonly THREE.Vector3[];
+
+  /** 其他路上的：[x, z, 多高] */
+  constructor(others: readonly (readonly number[])[]) {
+    const more = others.map(([x = 0, z = 0, high = 0]) => new THREE.Vector3(x, FLOOR + high, z));
+    this.all = [...LAMPS, ...more];
+  }
+
+  /** 換成離這裡最近的幾盞 */
+  gather(at: Spot): void {
+    const far = (lamp: THREE.Vector3): number => Math.hypot(lamp.x - at.x, lamp.z - at.z);
+    const sorted = this.all.filter((lamp) => far(lamp) < SEEN).sort((a, b) => far(a) - far(b));
+    LIT.forEach((lamp, i) => {
+      lamp.copy(sorted[i] ?? new THREE.Vector3(at.x, FLOOR + 1e5, at.z));
+    });
+    const altar = LAMPS.at(-1);
+    this.bulbs = sorted.filter((lamp) => lamp !== altar);
+  }
+}
 
 /** 離這裡最近的路燈 */
 export function nearestLamp({ x, z }: Spot): THREE.Vector3 {
   const far = (lamp: THREE.Vector3): number => Math.hypot(lamp.x - x, lamp.z - z);
-  return LAMPS.reduce((best, lamp) => (far(lamp) < far(best) ? lamp : best));
+  return LIT.reduce((best, lamp) => (far(lamp) < far(best) ? lamp : best));
 }

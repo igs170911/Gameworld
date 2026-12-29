@@ -43,6 +43,9 @@
         <div id="hand"></div>
       </section>
     </main>
+    <button type="button" id="radar" aria-label="打開小鎮地圖" hidden>
+      <canvas id="radar-map" width="208" height="208"></canvas>
+    </button>
     <div id="stick" aria-hidden="true"><div id="knob"></div></div>
     <button type="button" id="poke" class="btn main" hidden></button>
     <div id="moves">
@@ -179,6 +182,20 @@
           車輛模型（CC BY 4.0，有修改）：Shyam Barange、Davidson、own.guest、krichwow
         </p>
         <button type="button" id="close-settings" class="btn main">好</button>
+      </div>
+    </section>
+
+    <section id="map" class="sheet" role="dialog" aria-modal="true" aria-label="小鎮地圖" hidden>
+      <div class="paper">
+        <h2>小鎮地圖</h2>
+        <canvas id="map-sheet" width="1008" height="1008"></canvas>
+        <p>紅色箭頭是你。點下面的地方，馬上就到。</p>
+        <div id="places"></div>
+        <p class="credit">
+          路、水塘和房子的位置：© OpenStreetMap contributors（ODbL），經 Overture Maps Foundation
+          整理，有修改；門牌和店名都是編的
+        </p>
+        <button type="button" id="close-map" class="btn main">關上</button>
       </div>
     </section>
 

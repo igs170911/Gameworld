@@ -42,3 +42,16 @@ textures repacked.
 
 - "Bike" by krichwow
   https://sketchfab.com/3d-models/f256203558c24ea09385a861b917c75a
+
+Town map
+
+The roads, ponds, fields and building outlines of the town come from
+Overture Maps Foundation (https://overturemaps.org), simplified and changed.
+- (c) OpenStreetMap contributors, Open Database License (ODbL) 1.0
+  https://www.openstreetmap.org/copyright
+- (c) TomTom, ODbL 1.0
+- East Asian building footprints, CC BY 4.0
+  https://doi.org/10.5281/zenodo.8174931
+- ESA WorldCover, CC BY 4.0
+- Taiwan government open address data, CC BY 4.0 (positions only)
+House numbers and shop names are invented.

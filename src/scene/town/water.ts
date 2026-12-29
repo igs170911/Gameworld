@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import type { Pond } from '../pond';
 import { DUSK_UNIFORMS, WET_UNIFORMS } from './dusk';
 import type { Weather } from './surface';
 import { FINISH } from './surface';
@@ -38,7 +37,8 @@ vec2 waves(vec2 p) {
   return slope + ring(p * 0.23, 0.0) * dusk * 0.12;
 }
 void main() {
-  vec2 slope = waves(vWorld.xz);
+  // 遠的浪太細，看起來會變成雜點，慢慢抹平
+  vec2 slope = waves(vWorld.xz) / (1.0 + pow(distance(cameraPosition, vWorld) / 420.0, 2.0));
   vec3 upward = normalize(vec3(-slope.x, 1.0, -slope.y));
   vec3 seer = normalize(cameraPosition - vWorld);
   float slant = 0.03 + 0.97 * pow(1.0 - clamp(dot(upward, seer), 0.0, 1.0), 4.0);
@@ -61,15 +61,20 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** 水塘的水面 */
+/** 一片水：岸線一點一點繞一圈，水面多高 */
+export interface Pool {
+  readonly shore: readonly { readonly x: number; readonly z: number }[];
+  readonly level: number;
+}
+
+/** 所有水塘的水面 */
 export class Water {
-  readonly mesh: THREE.Mesh;
+  readonly group = new THREE.Group();
   private readonly rings = Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, -99, 0));
   private next = 0;
 
   constructor(
-    { x, z, turn, halfX, halfZ, water }: Pond,
-    floor: number,
+    pools: readonly Pool[],
     private readonly weather: Weather,
   ) {
     const material = new THREE.ShaderMaterial({
@@ -78,13 +83,18 @@ export class Water {
       transparent: true,
       depthWrite: false,
       toneMapped: false,
+      // 田裡的水只有薄薄一層，往前拉一點才不會閃
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
     });
-    // 比水線大一點，邊緣藏在岸裡
-    const shape = new THREE.PlaneGeometry(halfX * 2 - 6, halfZ * 2 - 6).rotateX(-Math.PI / 2);
-    this.mesh = new THREE.Mesh(shape, material);
-    this.mesh.position.set(x, floor + water, z);
-    this.mesh.rotation.y = -turn;
-    this.mesh.renderOrder = 1;
+    for (const { shore, level } of pools) {
+      const outline = new THREE.Shape(shore.map(({ x, z }) => new THREE.Vector2(x, -z)));
+      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(outline).rotateX(-Math.PI / 2), material);
+      mesh.position.y = level;
+      mesh.renderOrder = 1;
+      this.group.add(mesh);
+    }
   }
 
   /** 從這裡散開一圈 */

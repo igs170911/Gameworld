@@ -5,6 +5,7 @@ export type Touch =
   | { readonly thing: 'tv'; readonly channel: Channel }
   | { readonly thing: 'fan' | 'door'; readonly on: boolean }
   | { readonly thing: 'cup'; readonly full: boolean }
+  | { readonly thing: 'house'; readonly number: number; readonly game: number }
   | { readonly thing: PlainThing };
 export type PlainThing =
   | 'orange'
@@ -89,13 +90,14 @@ const NAMES: Record<string, Touch['thing']> = {
   curtain: 'curtain',
   seat: 'seat',
 };
-/** 街上的車，名字後面還有第幾台 */
-const VEHICLES: Record<string, Touch['thing']> = {
+/** 街上的車和房子，名字後面還有第幾台、第幾號 */
+const NUMBERED: Record<string, Touch['thing']> = {
   scooter: 'scooter',
   bicycle: 'bicycle',
   sedan: 'car',
   pickup: 'car',
+  house: 'house',
 };
 
 export const thingOf = (part: string): Touch['thing'] | null =>
-  NAMES[part] ?? VEHICLES[part.replace(/\d+$/u, '')] ?? null;
+  NAMES[part] ?? NUMBERED[part.replace(/\d+$/u, '')] ?? null;

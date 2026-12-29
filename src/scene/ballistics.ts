@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { inside } from './pond';
+import { pondAt } from './pond';
 import { here } from './terrain';
 
 /** 飛出去的東西：從哪裡、多快、往下掉多快 */
@@ -61,12 +61,12 @@ export function within(
 
 /** 這一小段有沒有穿過水面 */
 function dip(a: THREE.Vector3, b: THREE.Vector3): THREE.Vector3 | null {
-  const { pond, room } = here();
+  const pond = pondAt(b);
   if (!pond) return null;
-  const level = room.floor + pond.water;
+  const level = here().room.floor + pond.water;
   if (a.y < level || b.y > level || a.y === b.y) return null;
   const at = a.clone().lerp(b, (a.y - level) / (a.y - b.y));
-  return inside(pond, at) > 0 ? at : null;
+  return pond.within(at) > 0 ? at : null;
 }
 
 /** 照著拋物線看過去，最先打到什麼；什麼都沒打到就是 null */

@@ -1,6 +1,6 @@
 import { button, find, make, miniCard } from './dom';
 
-const SHEETS = ['title', 'rules', 'settings', 'result'] as const;
+const SHEETS = ['title', 'rules', 'settings', 'result', 'map'] as const;
 export type SheetId = (typeof SHEETS)[number];
 
 /** 有視窗打開時，底下的牌桌不能操作 */
@@ -20,7 +20,7 @@ export function closeSheet(id: SheetId): void {
 }
 
 export function wireSheets(): void {
-  for (const id of ['rules', 'settings'] as const) {
+  for (const id of ['rules', 'settings', 'map'] as const) {
     find(`close-${id}`).addEventListener('click', () => {
       closeSheet(id);
     });
@@ -29,6 +29,7 @@ export function wireSheets(): void {
     if (event.key !== 'Escape') return;
     closeSheet('rules');
     closeSheet('settings');
+    closeSheet('map');
   });
 }
 

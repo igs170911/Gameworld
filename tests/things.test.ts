@@ -4,7 +4,7 @@ import { thingOf } from '../src/scene/things';
 import type { PlainThing, Touch } from '../src/scene/things';
 import { seededRandom } from '../src/rules/random';
 
-const SPECIAL = ['tv', 'fan', 'door', 'cup'];
+const SPECIAL = ['tv', 'fan', 'door', 'cup', 'house'];
 const plain = Object.keys(VERBS).filter((name) => !SPECIAL.includes(name)) as PlainThing[];
 
 describe('摸東西', () => {
@@ -16,6 +16,14 @@ describe('摸東西', () => {
       expect(note).not.toContain('undefined');
       expect(noise).toBeTruthy();
     }
+  });
+
+  it('摸房子會說門牌，掛了招牌的說是哪一種桌遊', () => {
+    const at = (game: number): string =>
+      reactTo({ thing: 'house', number: 12, game }, seededRandom(3)).note;
+    expect(at(0)).toContain('12 號，「象棋館」');
+    expect(at(-1)).toContain('還沒決定');
+    expect(thingOf('house12')).toBe('house');
   });
 
   it('開和關、滿和空，說的話不一樣', () => {

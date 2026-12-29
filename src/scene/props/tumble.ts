@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { depthAt } from '../pond';
+import { depthAt, pondAt } from '../pond';
 import { here } from '../terrain';
 import { bounceOff, groundAt } from './ground';
 
@@ -76,8 +76,8 @@ function turn({ mesh, spin }: Tumbler, dt: number): void {
 
 /** 在埤塘的水面下 */
 export function submerged(at: THREE.Vector3): boolean {
-  const { pond, room } = here();
-  return pond !== undefined && depthAt(at) > 0 && at.y < room.floor + pond.water;
+  const pond = pondAt(at);
+  return pond !== null && depthAt(at) > 0 && at.y < here().room.floor + pond.water;
 }
 
 /** 在水裡：很快慢下來；浮得起來的就停在水面 */
@@ -86,8 +86,7 @@ function wade({ mesh, speed, spin, buoyant }: Tumbler, dt: number): void {
   speed.multiplyScalar(drag);
   spin.multiplyScalar(drag);
   if (!buoyant) return;
-  const { pond, room } = here();
-  const deep = room.floor + (pond?.water ?? 0) - mesh.position.y;
+  const deep = here().room.floor + (pondAt(mesh.position)?.water ?? 0) - mesh.position.y;
   speed.y += (GRAVITY + Math.min(3, deep) * WATER.lift) * dt;
 }
 

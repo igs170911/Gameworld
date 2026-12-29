@@ -24,7 +24,7 @@ describe('下雨的傍晚', () => {
   });
 
   it('站在哪盞路燈底下，最近的就是那盞', () => {
-    for (const lamp of LAMPS) expect(nearestLamp({ x: lamp.x + 1, z: lamp.z })).toBe(lamp);
+    for (const lamp of LAMPS) expect(nearestLamp({ x: lamp.x + 1, z: lamp.z })).toEqual(lamp);
   });
 
   it('汽車前後各兩顆燈，機車各一顆，前燈在車頭', () => {

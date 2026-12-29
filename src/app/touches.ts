@@ -20,6 +20,12 @@ const COUPLETS = ['歲歲平安', '年年有餘'] as const;
 const WISHES = ['全家平安', '這把胡牌', '阿嬤身體健康', '今年賺大錢'] as const;
 const PHOTOS = ['阿公阿嬤的結婚照', '這是小時候的阿舅', '全家去相館拍的合照'] as const;
 
+/** 招牌上寫的，順序跟 render/street/sign.py 一樣 */
+const GAMES = [
+  ...(['象棋館', '跳棋屋', '四色牌', '骰子坊', '暗棋社', '五子棋'] as const),
+  ...(['圍棋社', '撲克屋', '疊疊樂', '陀螺館', '彈珠檯', '大老二'] as const),
+] as const;
+
 const clockTime = (now: Date): string =>
   `${now.getHours()} 點 ${String(now.getMinutes()).padStart(2, '0')} 分`;
 
@@ -56,10 +62,11 @@ export const VERBS: Record<Touch['thing'], string> = {
   scooter: '按喇叭',
   bicycle: '按鈴',
   car: '按喇叭',
+  house: '進去看看',
 };
 
 type Say = (random: Random) => Reaction;
-type Simple = Exclude<Touch['thing'], 'tv' | 'fan' | 'cup' | 'door'>;
+type Simple = Exclude<Touch['thing'], 'tv' | 'fan' | 'cup' | 'door' | 'house'>;
 
 const SIMPLE: Record<Simple, Say> = {
   orange: () => ({ note: '橘子好甜', noise: 'crunch' }),
@@ -91,6 +98,11 @@ const SIMPLE: Record<Simple, Say> = {
 /** 摸了東西之後，畫面上寫什麼、發什麼聲音 */
 export function reactTo(touch: Touch, random: Random): Reaction {
   if (touch.thing === 'tv') return { note: `電視：${touch.channel}`, noise: 'click' };
+  if (touch.thing === 'house') {
+    const game = GAMES[touch.game];
+    const inside = game ? `「${game}」還在佈置` : '還沒決定要擺哪種桌遊';
+    return { note: `${touch.number} 號，${inside}，下次再來`, noise: 'slap' };
+  }
   if (touch.thing === 'fan')
     return { note: touch.on ? '電扇開了，好涼' : '電扇關了', noise: 'click' };
   if (touch.thing === 'door')

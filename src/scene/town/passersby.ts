@@ -8,6 +8,7 @@ import { FLOOR } from './ground';
 import { besideRoad } from './road';
 import { Driver } from './driver';
 import { Stroller } from './stroller';
+import { Ways } from './wide/ways';
 
 /** 頭多高 */
 const HEAD = 8.6;
@@ -34,14 +35,21 @@ const PEOPLE: readonly Passerby[] = [
   { who: 'driver', seat: 7, nature: 'brave', from: -20, to: 240, aside: 4.35, start: 30 },
 ];
 
-export function strollers(random: () => number): readonly Stroller[] {
+/** 路上散步的人；paths 是鎮上其他的路 */
+export function strollers(
+  paths: readonly (readonly number[])[],
+  random: () => number,
+): readonly Stroller[] {
+  const ways = new Ways(paths, random);
   return PEOPLE.map(({ who, seat, nature, from, to, aside, start }) => {
     const count = Math.floor((to - from) / STEP);
     const route = Array.from({ length: count + 1 }, (_, i) => besideRoad(from + i * STEP, aside));
     const { x, z, along } = besideRoad(start, aside);
     const actor = new Actor(who, seat, { x, y: FLOOR + HEAD, z, heading: along });
     const Kind = who === 'driver' ? Driver : Stroller;
-    return new Kind(actor, nature, route, random);
+    const one = new Kind(actor, nature, route, random);
+    one.wander = (near) => ways.near(near);
+    return one;
   });
 }
 

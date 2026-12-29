@@ -12,8 +12,18 @@ import { dim } from './people/flesh';
 import { arrive, here } from './terrain';
 
 /** 站在哪、面向哪裡 */
-interface Stand extends Spot {
+export interface Stand extends Spot {
   readonly heading: number;
+}
+
+/** 小地圖：一格一格是什麼地 */
+export interface Chart {
+  readonly size: number;
+  readonly step: number;
+  readonly left: number;
+  readonly back: number;
+  readonly land: Uint8Array;
+  readonly places: readonly (Stand & { readonly name: string })[];
 }
 
 /** 門外的一個地方。走出去才下載 */
@@ -31,6 +41,10 @@ export interface Outdoors {
   readonly scuffle: Scuffle;
   hit(ray: THREE.Raycaster): THREE.Intersection | null;
   touch(part: string): Touch | null;
+  /** 整個小鎮的平面圖，和可以直接過去的地方 */
+  readonly chart: Chart;
+  /** 把那附近先載好 */
+  ready(at: Spot): Promise<void>;
   /** 站在這裡，手邊有哪台車 */
   beside(at: Spot): string | null;
   /** 騎這台車；null 是下車 */
@@ -116,6 +130,22 @@ export class Outing {
     this.home = here();
     this.swap(town);
     this.stand(town.doorstep, SIGHT.town);
+  }
+
+  /** 小鎮的地圖；在家就沒有 */
+  get chart(): Chart | null {
+    return this.out ? (this.town?.chart ?? null) : null;
+  }
+
+  /** 直接到鎮上另一個地方；null 是回到家門口 */
+  async visit(place: Stand | null): Promise<void> {
+    const { town } = this;
+    if (!town || !this.out) return;
+    const stand = place ?? town.doorstep;
+    this.ride(null);
+    await town.ready(stand);
+    this.stand(stand, SIGHT.town);
+    town.update(0, 0);
   }
 
   /** 走回客廳，站在門口；要直接坐回位子的話，鏡頭也從這裡移過去 */

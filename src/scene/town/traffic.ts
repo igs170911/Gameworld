@@ -1,10 +1,10 @@
 import type { Spot } from '../terrain';
 import type { Garage } from './garage';
-import { alongRoad, besideRoad } from './road';
+import { alongRoad, besideRoad, ROAD } from './road';
 import type { Vehicle } from './vehicle';
 
-/** 從哪裡開進來、開到哪裡消失（沿路公尺） */
-const ENDS = { from: -70, to: 330 } as const;
+/** 離你多遠開進來、開多遠就消失（沿路公尺） */
+const SPAN = 260;
 /** 靠右走，離路中線幾公尺 */
 const LANE = 1.8;
 const SPEED = 92;
@@ -33,6 +33,8 @@ export class Traffic {
   /** 快要從第一個人（你）旁邊開過去了 */
   onPass: () => void = () => undefined;
   private readonly trips: Trip[];
+  /** 你在沿路幾公尺的地方 */
+  private middle = 130;
 
   constructor(
     garage: Garage,
@@ -44,7 +46,7 @@ export class Traffic {
     ];
     this.trips = cars.map((car, i) => ({
       car,
-      ahead: ENDS.from,
+      ahead: 0,
       way: i % 2 === 0 ? 1 : -1,
       waiting: 0,
       resting: 4 + i * 12,
@@ -55,6 +57,7 @@ export class Traffic {
   /** 路上的人和你騎的車在哪 */
   update(dt: number, people: readonly Spot[]): void {
     const spots = people.map((spot) => alongRoad(spot));
+    this.middle = Math.min(ROAD.to, Math.max(ROAD.from, spots[0]?.ahead ?? this.middle));
     for (const trip of this.trips) {
       if (trip.resting > 0) {
         trip.resting -= dt;
@@ -86,7 +89,7 @@ export class Traffic {
     else trip.waiting = PATIENCE.first;
     this.pass(trip, people[0]?.ahead ?? Infinity, (car.speed * dt) / 10);
     trip.ahead += (car.speed * dt * way) / 10;
-    if (trip.ahead < ENDS.from || trip.ahead > ENDS.to) {
+    if (Math.abs(trip.ahead - this.middle) > SPAN + 5) {
       trip.way = way === 1 ? -1 : 1;
       trip.resting = GAP.least + GAP.more * this.random();
       this.start(trip);
@@ -107,7 +110,7 @@ export class Traffic {
   }
 
   private start(trip: Trip): void {
-    trip.ahead = trip.way === 1 ? ENDS.from : ENDS.to;
+    trip.ahead = this.middle - SPAN * trip.way;
     trip.car.speed = SPEED;
     this.put(trip);
   }

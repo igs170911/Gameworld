@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import type { Pond } from '../pond';
 import type { Presence } from '../presence';
 import type { Spot } from '../terrain';
-import { FLOOR } from './ground';
+import { FLOOR, WATER_LEVEL } from './ground';
 import { Splash } from '../splash';
 import type { Weather } from './surface';
+import type { Pool } from './water';
 import { Water } from './water';
 
 /** 多久划一下水；慢慢踩水的時候隔久一點 */
@@ -30,13 +30,13 @@ export class Bathing {
 
   constructor(
     private readonly me: Presence,
-    pond: Pond,
+    pools: readonly Pool[],
     weather: Weather,
   ) {
-    this.water = new Water(pond, FLOOR, weather);
+    this.water = new Water(pools, weather);
     this.splash = new Splash(weather);
-    this.level = FLOOR + pond.water;
-    this.group.add(this.water.mesh, this.splash.mesh);
+    this.level = FLOOR + WATER_LEVEL;
+    this.group.add(this.water.group, this.splash.mesh);
   }
 
   update(dt: number): void {

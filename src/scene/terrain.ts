@@ -41,7 +41,9 @@ export interface Terrain {
   readonly blocks: readonly Block[];
   readonly shelves: readonly Shelf[];
   /** 可以下去游泳的水塘 */
-  readonly pond?: Pond;
+  readonly ponds?: readonly Pond[];
+  /** 地圖的邊界，走到這裡就過不去；沒寫就只看 room */
+  readonly edge?: Round;
   /** 桌子：桌面和桌底的高度 */
   readonly table: Round & { readonly top: number; readonly under: number };
   /** 牌桌和圍著坐的人，走過去要從外面繞 */

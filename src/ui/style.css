@@ -561,6 +561,45 @@ label span {
   pointer-events: none;
 }
 
+/* 小地圖：你在中間，點開看整張 */
+#radar {
+  position: fixed;
+  top: 64px;
+  left: 14px;
+  display: none;
+  overflow: hidden;
+  width: 104px;
+  height: 104px;
+  padding: 0;
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  background: #3b3f3a;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 45%);
+}
+
+.roaming #radar:not([hidden]) {
+  display: block;
+}
+
+#radar canvas,
+#map-sheet {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+#map-sheet {
+  margin-bottom: 8px;
+  border-radius: 8px;
+}
+
+#places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+
 #moves {
   position: fixed;
   right: 14px;

@@ -62,6 +62,7 @@ export class Toys {
       this.doorOpen = !this.doorOpen;
       return { thing, on: this.doorOpen };
     }
+    if (thing === 'house') return null;
     if (thing === 'orange') this.eatOrange(eye);
     else if (thing === 'window') this.fireworks.start();
     else if (isMovable(thing)) this.wiggle(thing, part);

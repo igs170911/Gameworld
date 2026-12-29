@@ -22,12 +22,14 @@ const LEAP = 4;
 /** 逃跑多快 */
 const FLEEING = 18;
 /** 太遠就不畫 */
-const FAR = 1100;
+const FAR = 1700;
 /** 走路時眼睛看前面多遠 */
 const AHEAD = 60;
 
 /** 路人：沿著路邊來回走，被惹到就跟家人一樣會反應 */
 export class Stroller extends Folk {
+  /** 你走遠了，就換去你附近的路上散步 */
+  wander: (near: Spot) => readonly Spot[] | null = () => null;
   /** 正要走去第幾個點、往前還是往回 */
   private next: number;
   private way: 1 | -1 = 1;
@@ -37,7 +39,7 @@ export class Stroller extends Folk {
   constructor(
     actor: Actor,
     nature: Nature,
-    private readonly route: readonly Spot[],
+    private route: readonly Spot[],
     private readonly random: () => number,
   ) {
     super(actor, nature);
@@ -46,6 +48,7 @@ export class Stroller extends Folk {
 
   override update(dt: number, time: number, foe: Opponent): ReturnType<Folk['update']> {
     const event = super.update(dt, time, foe);
+    if (this.phase === 'seated' && this.gapTo(foe.at) > FAR) this.follow(foe.at);
     if (this.figure) this.figure.group.visible = this.gapTo(foe.at) < FAR;
     const { x, z } = this.at;
     const [ux, uz] = [Math.sin(this.heading), Math.cos(this.heading)];
@@ -123,6 +126,16 @@ export class Stroller extends Folk {
     if (!goal) return;
     this.walk(goal, dt, foe, PACE);
     if (this.gapTo(goal) < CLOSE) this.advance();
+  }
+
+  /** 太遠了看不到，換一條路，從那裡走過來 */
+  private follow(foe: Spot): void {
+    const route = this.wander(foe);
+    const [first] = route ?? [];
+    if (!route || !first) return;
+    this.route = route;
+    this.at = first;
+    [this.next, this.way, this.breath] = [1, 1, 0];
   }
 
   private advance(): void {

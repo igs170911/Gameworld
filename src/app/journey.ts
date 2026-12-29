@@ -1,3 +1,4 @@
+import type { Stand } from '../scene/outing';
 import type { Stage } from '../scene/stage';
 import { hideBubbles } from '../ui/hud';
 import { showNote } from '../ui/note';
@@ -39,7 +40,7 @@ export class Journey {
       hideBubbles();
       this.brawl.begin(true);
       this.world.sound.hearOutside(true);
-    }, '到外面了，走回家門口就能進屋');
+    }, '到外面了，左上角是地圖，走回家門口就能進屋');
   }
 
   goHome(): void {
@@ -48,6 +49,21 @@ export class Journey {
       this.arrive(true);
       return Promise.resolve();
     }, '回到家了');
+  }
+
+  /** 直接到鎮上另一個地方；null 是回到家門口 */
+  visit(place: (Stand & { readonly name: string }) | null): void {
+    this.cross(
+      async () => {
+        this.brawl.begin(false);
+        hideBubbles();
+        // 沒載到就留在原地，還是要能動
+        await this.world.stage.outing.visit(place).finally(() => {
+          this.brawl.begin(true);
+        });
+      },
+      `到${place?.name ?? '阿嬤家門口'}了`,
+    );
   }
 
   /** 在外面就按了坐回位子：直接回座位 */

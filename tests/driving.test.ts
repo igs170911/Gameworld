@@ -77,8 +77,15 @@ describe('開車', () => {
   });
 
   it('撞牆會停，也會通知撞得多大力', () => {
-    // 路的盡頭有一道牆
-    const car = onStreet('pickup', 290);
+    // 正對著一間房子的側面開過去
+    const house = SOLIDS.reduce((a, b) => (a.halfZ * a.halfX > b.halfZ * b.halfX ? a : b));
+    const away = house.halfX + 90;
+    const car = onStreet('pickup');
+    car.park({
+      x: house.x + Math.cos(house.turn) * away,
+      z: house.z + Math.sin(house.turn) * away,
+      heading: Math.atan2(-Math.cos(house.turn), -Math.sin(house.turn)),
+    });
     const hits: number[] = [];
     car.onCrash = (speed) => hits.push(speed);
     drive(car, [1, 0], 4);

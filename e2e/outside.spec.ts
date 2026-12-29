@@ -51,6 +51,12 @@ test('換衣服、走出大門，再回來坐下', async ({ page }) => {
   await page.keyboard.up('w');
   await page.locator('#poke').click();
   await expect(page.locator('#pedals')).toBeHidden();
+  // 打開地圖，直接到鎮上另一個地方
+  await page.locator('#radar').click();
+  await page.locator('#places').getByRole('button', { name: '透天厝巷子' }).click();
+  await expect(note).toHaveText(/到透天厝巷子了/, { timeout: 120_000 });
+  await expect(page.locator('body')).not.toHaveClass(/crossing/);
+  await frames(page, 30);
   await page.locator('#look').click();
   await expect(page.locator('.pick').first()).toBeVisible();
   expect(problems).toEqual([]);

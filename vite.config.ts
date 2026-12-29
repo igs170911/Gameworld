@@ -16,6 +16,7 @@ export default defineConfig({
         'src/app/{closet,session,table,narration,resultView,storage,chatter,touches,offers,fresh,mischief,lines,strangers,backup}.ts',
         'src/ui/{clips,spread}.ts',
         'src/scene/town/{ground,road,vehicle,traffic,rides}.ts',
+        'src/scene/town/wide/{survey,close,ways,bounds}.ts',
         'src/scene/layout.ts',
         'src/scene/handLayout.ts',
         'src/scene/{view,cast,walker,collide,terrain,nearby,follow,route}.ts',

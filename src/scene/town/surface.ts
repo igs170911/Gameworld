@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { COPIES, CUTOUT, VARIED } from './snippets';
 import { DUSK_UNIFORMS, WET, WET_UNIFORMS, WINDOWS } from './dusk';
 
 /** 整條街共用的：時間、遠處的顏色、光影圖、天空 */
@@ -42,12 +43,13 @@ void main() {
   // 存的是開根號的亮度，2.2 是最亮
   vTint = tint.rgb * tint.rgb * 2.2;
   vWorld = position;
+  ${COPIES}
 #ifdef GLASS
   vRoom = position;
 #endif
 #ifdef LEAF
-  float gust = sin(time * 1.1 + position.x * 0.021 + position.z * 0.017);
-  float flutter = sin(time * 3.7 + position.x * 0.33 + position.y * 0.41 + position.z * 0.27);
+  float gust = sin(time * 1.1 + vWorld.x * 0.021 + vWorld.z * 0.017);
+  float flutter = sin(time * 3.7 + vWorld.x * 0.33 + vWorld.y * 0.41 + vWorld.z * 0.27);
   vWorld.xz += vec2(0.62, 0.35) * (gust * 0.9 + flutter * 0.28) * tint.a * 2.0;
 #else
   vLight = uv1;
@@ -59,17 +61,6 @@ void main() {
 #endif
 }`;
 
-/** 同一張圖重複鋪會看得出格子：混一層放大的自己，遠看就有深有淺 */
-const VARIED = `
-  vec3 average = textureLod(picture, vPicture, 12.0).rgb;
-  vec3 broad = texture2D(picture, vPicture * 0.137 + 0.31).rgb / max(average, 0.01);
-  color.rgb *= mix(vec3(1.0), broad, 0.5);`;
-
-const CUTOUT = `
-  float width = max(fwidth(color.a), 0.0001);
-  color.a = clamp((color.a - 0.42) / width + 0.5, 0.0, 1.0);
-  if (color.a < 0.03) discard;`;
-
 /** 玻璃越斜著看，映出來的天空越亮；只有暗的地方算玻璃，窗框不反光 */
 const GLASS = `
   vec3 across = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
@@ -77,6 +68,8 @@ const GLASS = `
   vec3 bounce = reflect(-toEye, across);
   vec2 up = vec2(atan(bounce.z, bounce.x) / 6.2832 + 0.5, 1.0 - acos(abs(bounce.y)) / 1.5708 * 0.8);
   float pane = 1.0 - smoothstep(0.05, 0.22, dot(color.rgb, vec3(0.333)));
+  // 只有左邊的窗、玻璃門和鐵窗是玻璃，木門和鐵捲門不會亮
+  pane *= max(step(vPicture.x, 0.343), step(vPicture.x, 0.625) * step(0.5556, vPicture.y));
   float slant = 0.1 + 0.9 * pow(1.0 - abs(dot(across, toEye)), 4.0);
   color.rgb += textureLod(sky, up, 3.0).rgb * slant * pane * mix(0.75, 0.12, dusk);
   ${WINDOWS}`;

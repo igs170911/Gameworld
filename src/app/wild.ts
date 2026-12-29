@@ -6,6 +6,7 @@ import { Deeds } from './deeds';
 import { Driving } from './driving';
 import type { Family } from './family';
 import type { Move } from './mischief';
+import { Guide } from './guide';
 import { Hello } from './hello';
 import { Journey } from './journey';
 import { Marksman } from './marksman';
@@ -48,19 +49,19 @@ export function goWild({ stage, sound, family, controller }: Parts): {
   const talk = new Talk(sound, family);
   const wardrobe = new Wardrobe(world);
   const driving = new Driving({ stage, sound, brawl });
-  const hello = new Hello(stage, family);
   const options = new Options({ stage, deeds, brawl, pranks, wardrobe, driving });
   const journey = new Journey(world, brawl);
-  const marksman = new Marksman({ stage, brawl });
-  const parts = { stage, sound, brawl, driving, marksman };
+  const parts = { stage, sound, brawl, driving, marksman: new Marksman({ stage, brawl }) };
   const roam = new Roam({ ...parts, family, talk, options, journey });
   wireMoves({ ...parts, roam, deeds, pranks, wardrobe });
+  const [hello, guide] = [new Hello(stage, family), new Guide(stage, journey)];
   const update = (dt: number): void => {
     brawl.update(dt);
     pranks.update(dt);
     wardrobe.update(dt);
     driving.update();
     hello.update(dt);
+    guide.update();
   };
   return { roam, driving, update };
 }

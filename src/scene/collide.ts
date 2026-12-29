@@ -68,10 +68,19 @@ export function keepClear(spot: Spot, { body = BODY, foot = here().room.floor }:
     x += ux * push;
     z += uz * push;
   }
-  return {
+  return inTown({
     x: clamp(x, room.left + body, room.right - body),
     z: clamp(z, room.back + body, room.front - body),
-  };
+  });
+}
+
+/** 地圖有圓的邊界的話，不能走出去 */
+function inTown(spot: Spot): Spot {
+  const { edge } = here();
+  if (!edge) return spot;
+  const [dx, dz] = [spot.x - edge.x, spot.z - edge.z];
+  const share = edge.radius / Math.max(edge.radius, Math.hypot(dx, dz));
+  return { x: edge.x + dx * share, z: edge.z + dz * share };
 }
 
 /** 往後躺下去，頭會撞牆、撞櫃子的話，人要往前挪到哪 */

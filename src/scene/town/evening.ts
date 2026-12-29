@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Glow } from './glow';
 import { Grade } from './grade';
 
+import type { Lights } from './lamps';
 import { Mirror } from './mirror';
 import { openRain } from './rain';
 import type { Weather } from './surface';
@@ -19,9 +20,12 @@ export class Evening {
   private readonly glow: Glow;
   private readonly rain: THREE.LineSegments;
 
-  constructor(private readonly weather: Weather) {
+  constructor(
+    private readonly weather: Weather,
+    lights: Lights,
+  ) {
     this.mirror = new Mirror(weather);
-    this.glow = new Glow(weather);
+    this.glow = new Glow(weather, lights);
     this.rain = openRain(weather);
     this.group.add(this.glow.mesh, this.rain);
     this.set(false);
