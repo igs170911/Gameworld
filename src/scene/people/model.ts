@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { Look } from './clothes';
+import type { Hair } from './hair';
+import { Wig } from './hair';
 import { isSkinned, openModel } from './open';
 import { Outfit } from './outfit';
 import type { Skins } from './skin';
@@ -9,6 +11,7 @@ import { dress } from './skin';
 export interface Files {
   readonly model: string;
   readonly skins: Skins;
+  readonly hair: Hair;
   /** 一開始穿什麼 */
   readonly look: Look;
   /** 用男生還是女生錄的站姿、坐姿 */
@@ -21,7 +24,7 @@ type Clips = ReadonlyMap<string, THREE.AnimationClip>;
 /** 一副身體和它會做的動作 */
 export interface FigureModel {
   readonly body: THREE.Object3D;
-  readonly meshes: readonly THREE.SkinnedMesh[];
+  readonly meshes: readonly THREE.Mesh[];
   readonly outfit: Outfit;
   readonly clips: Clips;
 }
@@ -62,9 +65,17 @@ export async function loadFigure(files: Files, light: THREE.Texture): Promise<Fi
   scene.traverse((node) => {
     if (isSkinned(node)) meshes.push(node);
   });
-  const outfit = new Outfit(scene, light);
+  const wig = new Wig(files.hair, light);
+  const outfit = new Outfit(scene, light, wig);
   await Promise.all([dress(meshes, files.skins, light), outfit.dress(files.look)]);
+  scene.getObjectByName('head')?.add(wig.root);
   scene.scale.setScalar(files.scale);
   const hips = scene.getObjectByName('hips')?.position.y ?? RECORDED_HIPS;
-  return { body: scene, meshes, outfit, clips: fit(clips, hips / RECORDED_HIPS, files.manner) };
+  const looks = [...meshes, wig.mesh];
+  return {
+    body: scene,
+    meshes: looks,
+    outfit,
+    clips: fit(clips, hips / RECORDED_HIPS, files.manner),
+  };
 }

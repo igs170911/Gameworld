@@ -1,14 +1,17 @@
 import type { Kin } from '../cast';
 import cousin from './assets/cousin.glb?inline';
 import cousinHair from './assets/cousin_hair.webp';
+import cousinLocks from './assets/cousin_hair.bin?inline';
 import cousinHead from './assets/cousin_head.webp';
 import cousinHeadBumps from './assets/cousin_head_n.webp';
 import grandma from './assets/grandma.glb?inline';
 import grandmaHair from './assets/grandma_hair.webp';
+import grandmaLocks from './assets/grandma_hair.bin?inline';
 import grandmaHead from './assets/grandma_head.webp';
 import grandmaHeadBumps from './assets/grandma_head_n.webp';
 import uncle from './assets/uncle.glb?inline';
 import uncleHair from './assets/uncle_hair.webp';
+import uncleLocks from './assets/uncle_hair.bin?inline';
 import uncleHead from './assets/uncle_head.webp';
 import uncleHeadBumps from './assets/uncle_head_n.webp';
 import type { Files } from './model';
@@ -22,6 +25,7 @@ export const CROWD: Readonly<Record<Kin, Files>> = {
       head: [uncleHead, uncleHeadBumps],
       opacity: [uncleHair],
     },
+    hair: { locks: uncleLocks, color: '#2c2622' },
     manner: 'm',
     scale: 0.93,
   },
@@ -32,6 +36,7 @@ export const CROWD: Readonly<Record<Kin, Files>> = {
       head: [grandmaHead, grandmaHeadBumps],
       opacity: [grandmaHair],
     },
+    hair: { locks: grandmaLocks, color: '#b5aea4' },
     manner: 'f',
     scale: 0.88,
   },
@@ -42,6 +47,7 @@ export const CROWD: Readonly<Record<Kin, Files>> = {
       head: [cousinHead, cousinHeadBumps],
       opacity: [cousinHair],
     },
+    hair: { locks: cousinLocks, color: '#3b2c22' },
     manner: 'f',
     scale: 0.92,
   },

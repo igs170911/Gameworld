@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ClothId, Look, Slot } from './clothes';
 import { CLOTHES } from './clothes';
+import type { Wig } from './hair';
 import { isSkinned, openModel } from './open';
 import { clothSkin } from './skin';
 
@@ -37,6 +38,7 @@ export class Outfit {
   constructor(
     private readonly body: THREE.Object3D,
     private light: THREE.Texture,
+    private readonly wig: Wig,
   ) {}
 
   /** 從頭到腳穿好 */
@@ -54,6 +56,7 @@ export class Outfit {
     this.wanted.set(slot, id);
     const mesh = id === null ? null : await this.sew(id);
     if (this.wanted.get(slot) !== id) return;
+    if (slot === 'hat') this.wig.tuck(id);
     const old = this.worn.get(slot);
     if (mesh) {
       this.worn.set(slot, mesh);

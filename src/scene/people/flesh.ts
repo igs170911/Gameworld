@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 /** 皮膚用的法線：柔的給漫射光，細的給反光；頭髮不反光 */
-const SOFT = 'vec3 soft;\n';
+const SOFT = 'vec3 soft;\nfloat fur;\n';
 const FUR = `
-float fur = 1.0 - smoothstep(0.03, 0.12, dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1)));
+fur = 1.0 - smoothstep(0.03, 0.12, dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1)));
 roughnessFactor = mix(roughnessFactor, 0.78, fur);`;
 
 /** 光在皮膚底下會散開，紅光走得最遠，所以明暗交界帶一點紅 */
@@ -16,6 +16,9 @@ const SCATTER = `
 /** 吊燈在頭頂，眼窩會太暗：桌面和牆反射回來的光補一點 */
 const BOUNCE = `
 	float seen = saturate(dot(soft, geometryViewDir)) * 0.75 + 0.25;
+	#ifdef HAIRY
+	radiance *= 1.0 - 0.6 * fur;
+#endif
 	irradiance += vec3(1.0, 0.92, 0.82) * BOUNCE_LIGHT * seen * smoothstep(0.0, 0.9, dot(irradiance, vec3(0.333)));`;
 
 const LIGHTS = THREE.ShaderChunk.lights_physical_pars_fragment

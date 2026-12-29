@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import iris from './assets/eye.webp';
+import { blush, sink } from './complexion';
 import type { Fabric } from './fabric';
 import { tailor } from './fabric';
 import { dimmable, soften } from './flesh';
@@ -45,7 +46,10 @@ function material(
   look: THREE.MeshStandardMaterialParameters,
 ): THREE.MeshStandardMaterial {
   const made = new THREE.MeshStandardMaterial({ ...LOOKS[part], ...look });
+  if (part === 'head') made.defines = { ...made.defines, HAIRY: '' };
   if (BOUNCE[part] > 0) soften(made, BOUNCE[part]);
+  if (part === 'head') blush(made);
+  if (part === 'eye') sink(made);
   dimmable(made);
   return made;
 }

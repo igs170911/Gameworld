@@ -23,7 +23,7 @@ export class Face {
 
   constructor(
     private readonly body: THREE.Object3D,
-    meshes: readonly THREE.SkinnedMesh[],
+    meshes: readonly THREE.Mesh[],
   ) {
     this.mouths = meshes.flatMap(({ morphTargetInfluences, morphTargetDictionary }) => {
       if (!morphTargetInfluences || !morphTargetDictionary) return [];
