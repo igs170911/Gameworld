@@ -16,9 +16,11 @@ const SKINS = import.meta.glob<string>('./assets/wear/*.webp', {
   query: '?url',
 });
 const FOLDER = './assets/wear/';
+/** 版型一樣、只有顏色不同的衣服，共用同一個模型 */
+const SAME_CUT: Readonly<Partial<Record<ClothId, ClothId>>> = { vendor_tee: 'tee' };
 
 async function cut(id: ClothId): Promise<THREE.SkinnedMesh> {
-  const file = await MODELS[`${FOLDER}${id}.glb`]?.();
+  const file = await MODELS[`${FOLDER}${SAME_CUT[id] ?? id}.glb`]?.();
   if (file === undefined) throw new Error(`衣櫃裡沒有 ${id}`);
   const { scene } = await openModel(file);
   const found: THREE.SkinnedMesh[] = [];
@@ -76,7 +78,10 @@ export class Outfit {
 
   /** 把衣服的骨頭換成這個人的骨頭 */
   private async sew(id: ClothId): Promise<THREE.SkinnedMesh> {
-    const urls = [SKINS[`${FOLDER}${id}.webp`], SKINS[`${FOLDER}${id}_n.webp`]] as const;
+    const urls = [
+      SKINS[`${FOLDER}${id}.webp`],
+      SKINS[`${FOLDER}${SAME_CUT[id] ?? id}_n.webp`],
+    ] as const;
     const [mesh, material] = await Promise.all([
       cut(id),
       clothSkin(urls, CLOTHES[id].fabric, this.light),

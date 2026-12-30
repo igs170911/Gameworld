@@ -19,6 +19,11 @@ import studentHair from './assets/student_hair.webp';
 import studentLocks from './assets/student_hair.bin?inline';
 import studentHead from './assets/student_head.webp';
 import studentHeadBumps from './assets/student_head_n.webp';
+import vendor from './assets/vendor.glb?inline';
+import vendorHair from './assets/vendor_hair.webp';
+import vendorLocks from './assets/vendor_hair.bin?inline';
+import vendorHead from './assets/vendor_head.webp';
+import vendorHeadBumps from './assets/vendor_head_n.webp';
 import type { Files } from './model';
 
 /** 街上的路人，和開車經過的人 */
@@ -56,10 +61,10 @@ export const STRANGERS: Readonly<Record<Stranger, Files>> = {
     scale: 0.95,
   },
   vendor: {
-    model: driver,
-    look: { top: 'tee', bottom: 'jeans', shoes: 'canvas_shoes', hat: 'cap' },
-    skins: { head: [driverHead, driverHeadBumps], opacity: [driverHair] },
-    hair: { locks: driverLocks, color: '#1f1a17' },
+    model: vendor,
+    look: { top: 'vendor_tee', bottom: 'jeans', shoes: 'canvas_shoes', hat: 'cap' },
+    skins: { head: [vendorHead, vendorHeadBumps], opacity: [vendorHair] },
+    hair: { locks: vendorLocks, color: '#1f1a17' },
     manner: 'm',
     scale: 0.94,
   },

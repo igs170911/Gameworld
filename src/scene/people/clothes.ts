@@ -53,6 +53,7 @@ export const CLOTHES = {
   farmer_shirt: wear('top', '灰藍工作衫'),
   farmer_pants: wear('bottom', '卡其長褲'),
   farmer_shoes: wear('shoes', '舊皮鞋'),
+  vendor_tee: wear('top', '白色 T 恤'),
   auntie_cardigan: wear('top', '墨綠針織外套', KNITWEAR),
   auntie_pants: wear('bottom', '深色長褲'),
   auntie_shoes: wear('shoes', '墨綠涼鞋'),

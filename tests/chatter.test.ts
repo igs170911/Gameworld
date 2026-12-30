@@ -51,11 +51,7 @@ describe('家人說的話', () => {
       .flat()
       .map((text) => clipOf(VENDOR, text));
     const spoken = new Set([...topics, ...bickering, ...strangers, ...answers, ...selling]);
-    const recorded = new Set(Object.keys(index.voices));
-    // 香腸攤老闆還沒錄音，先只有對話泡泡；錄好就把這個例外拿掉
-    const silent = [...spoken].filter((line) => !recorded.has(line));
-    expect(silent.filter((line) => !line.startsWith(String(VENDOR)))).toEqual([]);
-    expect([...recorded].filter((line) => !spoken.has(line))).toEqual([]);
+    expect([...spoken].sort()).toEqual(Object.keys(index.voices).sort());
   });
 
   it('同一種情境會先講完一輪才重複', () => {
