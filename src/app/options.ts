@@ -10,7 +10,8 @@ import type { Brawl } from './brawl';
 import type { Deeds } from './deeds';
 import type { Driving } from './driving';
 import type { Pranks } from './pranks';
-import { isStranger } from './strangers';
+import type { Snack } from './snack';
+import { isStranger, VENDOR } from './strangers';
 import { VERBS } from './touches';
 import type { Wardrobe } from './wardrobe';
 
@@ -24,6 +25,7 @@ interface World {
   readonly pranks: Pranks;
   readonly wardrobe: Wardrobe;
   readonly driving: Driving;
+  readonly snack: Snack;
 }
 
 /** 對一個人、一樣東西能做的每件事，做成選單 */
@@ -34,20 +36,23 @@ export class Options {
   private readonly pranks: Pranks;
   private readonly wardrobe: Wardrobe;
   private readonly driving: Driving;
+  private readonly snack: Snack;
 
-  constructor({ stage, deeds, brawl, pranks, wardrobe, driving }: World) {
+  constructor({ stage, deeds, brawl, pranks, wardrobe, driving, snack }: World) {
     this.stage = stage;
     this.deeds = deeds;
     this.brawl = brawl;
     this.pranks = pranks;
     this.wardrobe = wardrobe;
     this.driving = driving;
+    this.snack = snack;
   }
 
   /** 走動的時候，對人不只能說話 */
   forPerson(seat: Seat): readonly TalkChoice[] {
     const armed = this.stage.scuffle.hands.held !== null;
     const actions = [
+      ...(seat === VENDOR ? this.snack.offers() : []),
       choice(armed ? '拿東西砸下去' : '打下去', () => {
         this.brawl.attack(seat);
       }),
@@ -85,6 +90,7 @@ export class Options {
   /** 一樣東西能怎麼用：平常的用法、特別的用法、拿起來、打翻 */
   forThing(part: string, use: () => void): readonly TalkChoice[] {
     const thing = thingOf(part);
+    if (thing === 'stall') return this.snack.offers();
     const choices: TalkChoice[] = [...this.driving.choices(part)];
     if (thing === 'cabinet')
       choices.push({

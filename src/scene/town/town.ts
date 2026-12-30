@@ -23,6 +23,7 @@ import { alongRoad } from './road';
 import { Roadside } from './roadside';
 import { atShrine, SHRINE, shrineTarget } from './shrine';
 import { openSky } from './sky';
+import { atStall, STALL, Stall, stallPlace } from './stall';
 import { layStreet } from './street';
 import type { Stroller } from './stroller';
 import { Traffic } from './traffic';
@@ -44,12 +45,13 @@ interface Seen {
   readonly garage: Garage;
   readonly roadside: Roadside;
   readonly wide: Wide;
+  readonly stall: Stall;
 }
 
 /** 眼睛先看到什麼：牆、路、門口、人、車、雜物 */
-function eyes({ street, folk, garage, roadside, wide }: Seen): Outdoors['hit'] {
+function eyes({ street, folk, garage, roadside, wide, stall }: Seen): Outdoors['hit'] {
   const gate = street.children.find(({ name }) => name === GATE);
-  const fixed = [shrineTarget(), ...(gate ? [gate] : [])];
+  const fixed = [shrineTarget(), stall.target, ...(gate ? [gate] : [])];
   return (ray) => {
     const moving = [...folk, ...garage.vehicles].map(({ target }) => target);
     return (
@@ -71,8 +73,10 @@ async function setting() {
   const lights = new Lights(survey.lamps);
   const wide = await Wide.open(survey, lights, { pictures, weather: street.weather });
   const evening = new Evening(street.weather, lights);
-  const group = new THREE.Group().add(street.group, wide.group, sky.dome, lamps, evening.group);
-  return { street, ...light, sky, evening, group, survey, wide };
+  const stall = await Stall.open(street.weather);
+  const group = new THREE.Group().add(street.group, wide.group, sky.dome, lamps, stall.group);
+  group.add(evening.group);
+  return { street, ...light, sky, evening, group, survey, wide, stall };
 }
 
 type Setting = Awaited<ReturnType<typeof setting>>;
@@ -116,13 +120,13 @@ async function crowd(me: Presence, { group, street, shadeAt, sky, survey }: Sett
 }
 
 /** 走路和碰撞用的地形：牆和樹只有你身邊的 */
-function terrain(survey: Survey, { bounds }: Wide, garage: Garage): Terrain {
+function terrain({ survey, wide: { bounds }, stall }: Setting, garage: Garage): Terrain {
   const ponds = [POND, ...survey.ponds.map((shore) => ringed(spotsOf(shore), BASIN))];
   return {
     ...STREET_GROUND,
     ponds,
     get blocks() {
-      return [...bounds.walls, ...garage.vehicles.map(({ block }) => block)];
+      return [...bounds.walls, stall.block, ...garage.vehicles.map(({ block }) => block)];
     },
     get rounds() {
       return bounds.rounds;
@@ -141,16 +145,16 @@ function houseOf(part: string, { doors }: Survey): Touch | null {
 /** 家門外的整個小鎮：阿嬤家那條街，和周圍一公里。人和車都在這裡放上去 */
 export async function openTown(me: Presence): Promise<Outdoors> {
   const place = await setting();
-  const { street, sky, evening, group, sun, follow, survey, wide } = place;
+  const { street, sky, evening, group, sun, follow, survey, wide, stall } = place;
   const { garage, roadside, folk, scuffle, bathing } = await crowd(me, place);
   await wide.chunks.ready(OUTLOOK);
   wide.update(OUTLOOK);
   return {
-    ...{ group, sun, scuffle },
-    hit: eyes({ street: street.group, folk, garage, roadside, wide }),
-    ground: terrain(survey, wide, garage),
+    ...{ group, sun, scuffle, stall },
+    hit: eyes({ street: street.group, folk, garage, roadside, wide, stall }),
+    ground: terrain(place, garage),
     doorstep: OUTLOOK,
-    chart: survey,
+    chart: { ...survey, places: [stallPlace(), ...survey.places] },
     ready: (at) => wide.chunks.ready(at),
     haze: evening.fog,
     surroundings: sky.reflection,
@@ -159,18 +163,22 @@ export async function openTown(me: Presence): Promise<Outdoors> {
     },
     draw: (...frame) => evening.draw(...frame),
     beside: (at) =>
-      garage.nearest(at, BESIDE)?.name ?? (atShrine(at) ? SHRINE : null) ?? wide.doorAt(at),
+      garage.nearest(at, BESIDE)?.name ??
+      (atShrine(at) ? SHRINE : null) ??
+      (atStall(at) ? STALL : null) ??
+      wide.doorAt(at),
     touch: (part) => houseOf(part, survey) ?? roadside.touch(part),
     ride: (part) => roadside.lend(part),
     hijack: (part, done) => roadside.hijack(part, scuffle, done),
     update: (time, dt) => {
       street.breathe(time);
-      street.group.visible = Math.abs(alongRoad(me.at).aside) < HIDDEN;
+      street.group.visible = stall.group.visible = Math.abs(alongRoad(me.at).aside) < HIDDEN;
       wide.update(me.at);
       sky.dome.position.set(me.at.x, FLOOR, me.at.z);
       follow(me.at);
       roadside.update(dt, scuffle);
       bathing.update(dt);
+      stall.update(dt);
       evening.update(garage.vehicles);
     },
   };

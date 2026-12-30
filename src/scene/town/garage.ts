@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { Fighter } from '../fists';
-import { openModel } from '../people/open';
 import type { Spot } from '../terrain';
+import type { Model } from './model';
+import { fetchModel } from './model';
+import { underside } from './underside';
 import type { Coat } from './paint';
 import { paint } from './paint';
 import type { RideKind } from './rides';
@@ -24,73 +26,10 @@ const SKINS = import.meta.glob<string>('./assets/rides/*.webp', {
 /** 腳踢得到多遠 */
 const KICK = 6;
 
-interface Model {
-  readonly geometry: THREE.BufferGeometry;
-  readonly picture: THREE.Texture;
-}
-
-const isMesh = (node: THREE.Object3D): node is THREE.Mesh => node instanceof THREE.Mesh;
-
-/** 檔案裡的座標是壓縮過的整數，先還原成原本的大小 */
-function unpack({ geometry, matrixWorld }: THREE.Mesh): THREE.BufferGeometry {
-  for (const name of ['position', 'normal']) {
-    const packed = geometry.getAttribute(name);
-    const plain = new THREE.Float32BufferAttribute(packed.count * 3, 3);
-    for (let i = 0; i < packed.count; i++)
-      plain.setXYZ(i, packed.getX(i), packed.getY(i), packed.getZ(i));
-    geometry.setAttribute(name, plain);
-  }
-  return geometry.applyMatrix4(matrixWorld);
-}
-
-async function fetchModel(kind: RideKind): Promise<Model> {
+async function fetchRide(kind: RideKind): Promise<Model> {
   const [file, skin] = [MODELS[`./assets/rides/${kind}.glb`], SKINS[`./assets/rides/${kind}.webp`]];
   if (file === undefined || skin === undefined) throw new Error(`沒有 ${kind} 的模型`);
-  const [{ scene }, picture] = await Promise.all([
-    openModel(file),
-    new THREE.TextureLoader().loadAsync(skin),
-  ]);
-  picture.flipY = false;
-  picture.colorSpace = THREE.SRGBColorSpace;
-  picture.anisotropy = 4;
-  // 有些模型的貼圖座標超出 0 到 1，要接著重複
-  picture.wrapS = picture.wrapT = THREE.RepeatWrapping;
-  const meshes: THREE.Mesh[] = [];
-  scene.updateMatrixWorld(true);
-  scene.traverse((node) => {
-    if (isMesh(node)) meshes.push(node);
-  });
-  const [mesh] = meshes;
-  if (!mesh) throw new Error(`${kind} 的模型是空的`);
-  return { geometry: unpack(mesh), picture };
-}
-
-/** 車底的影子：貼著地、邊緣糊糊的 */
-function underside(long: number, wide: number): THREE.Mesh {
-  const material = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -3,
-    polygonOffsetUnits: -6,
-    vertexShader: `
-varying vec2 vPlace;
-void main() {
-  vPlace = uv * 2.0 - 1.0;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`,
-    fragmentShader: `
-varying vec2 vPlace;
-void main() {
-  vec2 edge = smoothstep(vec2(1.0), vec2(0.45), abs(vPlace));
-  gl_FragColor = vec4(0.01, 0.012, 0.016, edge.x * edge.y * 0.72);
-}`,
-  });
-  const size = [wide * 2.7, long * 2.3] as const;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(...size).rotateX(-Math.PI / 2), material);
-  // 騎樓比馬路高一點，影子放高一些才不會被切掉
-  mesh.position.y = 0.3;
-  return mesh;
+  return fetchModel(file, skin);
 }
 
 interface World {
@@ -112,7 +51,7 @@ export class Garage {
     const kinds = [...new Set(PARKED.map(({ kind }) => kind))];
     await Promise.all(
       kinds.map(async (kind) => {
-        this.models.set(kind, await fetchModel(kind));
+        this.models.set(kind, await fetchRide(kind));
       }),
     );
     for (const { kind, ahead, aside, turn, ...coat } of PARKED) {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Gesture } from './performer';
 
-type Item = 'phone' | 'camera' | 'can' | 'cigarette';
+type Item = 'phone' | 'camera' | 'can' | 'cigarette' | 'sausage';
 /** 做這些動作的時候手上拿著什麼 */
 const IN_HAND: Partial<Record<Gesture, Item>> = {
   phone: 'phone',
@@ -10,6 +10,7 @@ const IN_HAND: Partial<Record<Gesture, Item>> = {
   selfie: 'phone',
   soda: 'can',
   smoke: 'cigarette',
+  snack: 'sausage',
 };
 
 /** 右手攤平的時候：手指朝哪、手心朝哪、食指那一側朝哪 */
@@ -90,7 +91,19 @@ function cigarette(): THREE.Object3D {
   return body;
 }
 
-const MAKERS: Record<Item, () => THREE.Object3D> = { phone, camera, can, cigarette };
+/** 香腸：插在竹籤上，兩頭尖尖的 */
+function sausage(): THREE.Object3D {
+  const body = new THREE.Group();
+  const meat = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 1.05, 6, 14), paint('#7a2a14', 0.28));
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), paint('#cfae72'));
+  meat.position.y = 1.1;
+  body.add(meat, stick);
+  body.position.copy(inPalm(1, 0.35, 0.32));
+  orient(body, THUMB, FINGERS);
+  return body;
+}
+
+const MAKERS: Record<Item, () => THREE.Object3D> = { phone, camera, can, cigarette, sausage };
 
 /** 右手拿的小東西：手機、飲料、香菸。動作做完就收起來 */
 export class Held {

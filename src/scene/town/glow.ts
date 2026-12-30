@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FLOOR } from './ground';
 import type { Lights } from './lamps';
 import { LANTERNS } from './lamps';
 import type { Weather } from './surface';
@@ -33,6 +34,8 @@ const STREET = [1, 0.62, 0.28] as const;
 const FRONT = [0.95, 0.92, 0.8] as const;
 const BACK = [0.9, 0.05, 0.03] as const;
 const PAPER = [0.8, 0.12, 0.05] as const;
+/** 門口、棚子下的小燈泡掛得低，光暈也小 */
+const LOW = FLOOR + 30;
 /** 一台車四顆燈，最多幾台一起亮 */
 const CARS = 12;
 /** 最多幾盞路燈的光暈 */
@@ -65,7 +68,8 @@ export class Glow {
   /** 開著的車才亮燈；離你最近的那台會照亮路面 */
   update(vehicles: readonly Vehicle[]): void {
     this.count = 0;
-    for (const bulb of this.lights.bulbs.slice(0, POSTS)) this.put(bulb, 46, STREET);
+    for (const bulb of this.lights.bulbs.slice(0, POSTS))
+      this.put(bulb, bulb.y < LOW ? 13 : 46, STREET);
     for (const lantern of LANTERNS) this.put(lantern, 15, PAPER);
     const mine = ({ ridden }: Vehicle): number => Number(ridden);
     const running = vehicles

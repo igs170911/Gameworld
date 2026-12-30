@@ -17,7 +17,7 @@ const FRIENDLY = 0.25;
 /** 三個家人 */
 export type Kin = 'uncle' | 'grandma' | 'cousin';
 /** 街上的路人 */
-export type Stranger = 'farmer' | 'auntie' | 'student' | 'driver';
+export type Stranger = 'farmer' | 'auntie' | 'student' | 'driver' | 'vendor';
 export type Who = Kin | Stranger;
 
 export interface Spot3 {

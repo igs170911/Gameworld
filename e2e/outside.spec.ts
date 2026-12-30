@@ -12,7 +12,7 @@ async function turn(page: Page, far: number): Promise<void> {
 }
 
 test('換衣服、走出大門，再回來坐下', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(600_000);
   const problems = collectProblems(page);
   await open(page);
   await page.locator('#look').click();
@@ -51,6 +51,26 @@ test('換衣服、走出大門，再回來坐下', async ({ page }) => {
   await page.keyboard.up('w');
   await page.locator('#poke').click();
   await expect(page.locator('#pedals')).toBeHidden();
+  // 到香腸攤跟老闆擲骰子，拿到香腸就吃掉
+  await page.locator('#radar').click();
+  await page.locator('#places').getByRole('button', { name: '香腸攤' }).click();
+  await expect(note).toHaveText(/到香腸攤了/, { timeout: 120_000 });
+  await expect(page.locator('body')).not.toHaveClass(/crossing/);
+  const poke = page.locator('#poke');
+  await expect(async () => {
+    await expect(poke).toHaveText('香腸攤', { timeout: 10_000 });
+    await poke.click();
+    await talk.getByRole('button', { name: '跟老闆擲骰子' }).click();
+    await expect(talk.getByRole('button', { name: '擲骰子' })).toBeVisible();
+  }).toPass({ timeout: 60_000 });
+  const again = talk.getByRole('button', { name: '再比一把' });
+  await expect(async () => {
+    if (!(await again.isVisible()))
+      await talk.getByRole('button', { name: '擲骰子' }).click({ timeout: 2000 });
+    await expect(again).toBeVisible({ timeout: 30_000 });
+  }).toPass({ timeout: 240_000 });
+  await talk.getByRole('button', { name: /吃香腸/ }).click();
+  await expect(note).toHaveText(/好香/, { timeout: 60_000 });
   // 打開地圖，直接到鎮上另一個地方
   await page.locator('#radar').click();
   await page.locator('#places').getByRole('button', { name: '透天厝巷子' }).click();

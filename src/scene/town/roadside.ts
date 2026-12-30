@@ -19,8 +19,14 @@ const EARSHOT = 600;
 /** 被車撞到有多痛：一下就倒 */
 const RAM = 9;
 
-type Outside = 'scooter' | 'car' | 'bicycle' | 'altar';
-const OUTSIDE: ReadonlySet<string> = new Set<Outside>(['scooter', 'car', 'bicycle', 'altar']);
+type Outside = 'scooter' | 'car' | 'bicycle' | 'altar' | 'stall';
+const OUTSIDE: ReadonlySet<string> = new Set<Outside>([
+  'scooter',
+  'car',
+  'bicycle',
+  'altar',
+  'stall',
+]);
 const isOutside = (thing: string): thing is Outside => OUTSIDE.has(thing);
 
 interface World {

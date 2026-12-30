@@ -13,6 +13,7 @@ import { Figure } from './people/figure';
 import { gripOf } from './grip';
 import { Hanging } from './hanging';
 import { Tread } from './tread';
+import { Lean } from './lean';
 import type { Shot } from './viewfinder';
 import { lookThrough } from './viewfinder';
 
@@ -43,6 +44,8 @@ export class Presence extends Body {
   shot: Shot | null = null;
   /** 正在瞄準：拿什麼、往上看多少 */
   aiming: { readonly stance: Stance; readonly pitch: number } | null = null;
+  /** 湊近看東西的鏡頭 */
+  readonly lean = new Lean();
   /** 躲在牆後面，丟過來的東西打不到 */
   hidden = false;
   private readonly tread = new Tread();
@@ -125,6 +128,7 @@ export class Presence extends Body {
 
   update(dt: number): void {
     const { figure, rig } = this;
+    this.lean.apply(rig.camera, dt);
     if (!figure) return;
     const { performer } = figure;
     const { walker, camera } = rig;

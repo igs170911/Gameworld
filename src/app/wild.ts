@@ -5,7 +5,6 @@ import type { Controller } from './controller';
 import { Deeds } from './deeds';
 import { Driving } from './driving';
 import type { Family } from './family';
-import type { Move } from './mischief';
 import { Guide } from './guide';
 import { Hello } from './hello';
 import { Journey } from './journey';
@@ -14,6 +13,7 @@ import { wireMoves } from './moves';
 import { Options } from './options';
 import { Pranks } from './pranks';
 import { Roam } from './roam';
+import { Snack } from './snack';
 import { Talk } from './talk';
 import { Wardrobe } from './wardrobe';
 
@@ -30,9 +30,7 @@ export function goWild({ stage, sound, family, controller }: Parts): {
   driving: Driving;
   update: (dt: number) => void;
 } {
-  const settle = (move: Move): void => {
-    controller.settle(move);
-  };
+  const settle = controller.settle.bind(controller);
   const world = { stage, sound, family, settle };
   const brawl = new Brawl(world);
   const pranks = new Pranks({
@@ -49,15 +47,17 @@ export function goWild({ stage, sound, family, controller }: Parts): {
   const talk = new Talk(sound, family);
   const wardrobe = new Wardrobe(world);
   const driving = new Driving({ stage, sound, brawl });
-  const options = new Options({ stage, deeds, brawl, pranks, wardrobe, driving });
+  const snack = new Snack({ ...world, brawl });
+  const options = new Options({ stage, deeds, brawl, pranks, wardrobe, driving, snack });
   const journey = new Journey(world, brawl);
   const parts = { stage, sound, brawl, driving, marksman: new Marksman({ stage, brawl }) };
   const roam = new Roam({ ...parts, family, talk, options, journey });
-  wireMoves({ ...parts, roam, deeds, pranks, wardrobe });
+  wireMoves({ ...parts, roam, deeds, pranks, wardrobe, snack });
   const [hello, guide] = [new Hello(stage, family), new Guide(stage, journey)];
   const update = (dt: number): void => {
     brawl.update(dt);
     pranks.update(dt);
+    snack.update(dt);
     wardrobe.update(dt);
     driving.update();
     hello.update(dt);

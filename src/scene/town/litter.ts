@@ -13,7 +13,7 @@ const BLUE: Color = [0.03, 0.14, 0.42];
 const CARD: Color = [0.42, 0.28, 0.15];
 const TAPE: Color = [0.55, 0.42, 0.24];
 
-function dye(geometry: THREE.BufferGeometry, [r, g, b]: Color): THREE.BufferGeometry {
+export function dye(geometry: THREE.BufferGeometry, [r, g, b]: Color): THREE.BufferGeometry {
   const count = geometry.getAttribute('position').count;
   const colors = Float32Array.from({ length: count * 3 }, (_, i) => [r, g, b][i % 3] ?? 0);
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));

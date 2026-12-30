@@ -8,6 +8,8 @@ import type { Fracas } from './fracas';
 import type { Scuffle } from './scuffle';
 import type { Spot, Terrain } from './terrain';
 import type { Touch } from './things';
+import type { View } from './lean';
+import type { Dice } from '../street/dice';
 import { dim } from './people/flesh';
 import { arrive, here } from './terrain';
 
@@ -26,6 +28,16 @@ export interface Chart {
   readonly places: readonly (Stand & { readonly name: string })[];
 }
 
+/** 路邊攤：碗裡的骰子，和怎麼靠過去看 */
+export interface Counter {
+  readonly view: View;
+  /** 聽得到烤香腸的聲音 */
+  near(at: Spot): boolean;
+  /** 站哪裡、面對哪裡 */
+  readonly counter: { readonly stand: Spot; readonly bowl: Spot };
+  roll(dice: Dice, done: () => void): void;
+}
+
 /** 門外的一個地方。走出去才下載 */
 export interface Outdoors {
   readonly group: THREE.Group;
@@ -39,6 +51,8 @@ export interface Outdoors {
   readonly sun: THREE.Light;
   /** 路人，和路邊能動的東西 */
   readonly scuffle: Scuffle;
+  /** 香腸攤 */
+  readonly stall: Counter;
   hit(ray: THREE.Raycaster): THREE.Intersection | null;
   touch(part: string): Touch | null;
   /** 整個小鎮的平面圖，和可以直接過去的地方 */
@@ -135,6 +149,11 @@ export class Outing {
   /** 小鎮的地圖；在家就沒有 */
   get chart(): Chart | null {
     return this.out ? (this.town?.chart ?? null) : null;
+  }
+
+  /** 路邊的香腸攤；在家就沒有 */
+  get stall(): Counter | null {
+    return this.out ? (this.town?.stall ?? null) : null;
   }
 
   /** 直接到鎮上另一個地方；null 是回到家門口 */

@@ -23,6 +23,8 @@ const PLACES: readonly (readonly [Litter, number, number])[] = [
   ['cone', 259.3, -6.2],
   ['stool', 23.6, 18],
   ['stool', 24.3, 18.5],
+  ['stool', 28.1, 6.6],
+  ['stool', 31.3, 6.9],
   ['stool', 260.4, 7.4],
   ['stool', 253.4, -8.2],
   ['bottle', 23.9, 17.6],

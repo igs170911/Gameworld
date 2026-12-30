@@ -9,6 +9,9 @@ const FIRST = 4;
 const WITNESSES = 3;
 const LOOT = ['一包衛生紙', '兩顆糖果', '一張發票', '一把零錢', '一支原子筆'] as const;
 
+/** 香腸攤老闆是第幾號 */
+export const VENDOR = 8;
+
 export const isStranger = (seat: Seat): boolean => seat >= FIRST;
 
 /** 搶到的小東西；瓜子只有牌桌上才有 */

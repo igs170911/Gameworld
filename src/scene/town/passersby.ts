@@ -7,7 +7,9 @@ import { Figure } from '../people/figure';
 import { FLOOR } from './ground';
 import { besideRoad } from './road';
 import { Driver } from './driver';
+import { vendorPost } from './stall';
 import { Stroller } from './stroller';
+import { Vendor } from './vendor';
 import { Ways } from './wide/ways';
 
 /** 頭多高 */
@@ -41,7 +43,7 @@ export function strollers(
   random: () => number,
 ): readonly Stroller[] {
   const ways = new Ways(paths, random);
-  return PEOPLE.map(({ who, seat, nature, from, to, aside, start }) => {
+  const walkers = PEOPLE.map(({ who, seat, nature, from, to, aside, start }) => {
     const count = Math.floor((to - from) / STEP);
     const route = Array.from({ length: count + 1 }, (_, i) => besideRoad(from + i * STEP, aside));
     const { x, z, along } = besideRoad(start, aside);
@@ -51,9 +53,18 @@ export function strollers(
     one.wander = (near) => ways.near(near);
     return one;
   });
+  return [...walkers, vendor(random)];
 }
 
-const isStranger = (name: string): name is Stranger => PEOPLE.some(({ who }) => who === name);
+/** 香腸攤老闆，哪裡都不去 */
+function vendor(random: () => number): Vendor {
+  const { x, z, heading } = vendorPost();
+  const actor = new Actor('vendor', 8, { x, y: FLOOR + HEAD, z, heading });
+  return new Vendor(actor, 'brave', [{ x, z }], random);
+}
+
+const isStranger = (name: string): name is Stranger =>
+  name === 'vendor' || PEOPLE.some(({ who }) => who === name);
 
 /** 下載這個路人的身體 */
 export async function meet(name: string, light: THREE.Texture): Promise<Figure> {

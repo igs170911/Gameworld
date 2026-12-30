@@ -13,7 +13,7 @@ import { playerAt, turnOptions } from '../rules/options';
 import type { CardId, ClaimAction, Game, Kind, Seat } from '../rules/types';
 import { unseenKinds } from '../rules/view';
 
-const NAMES = ['你', '阿舅', '阿嬤', '表妹', '阿伯', '阿姨', '同學', '司機'] as const;
+const NAMES = ['你', '阿舅', '阿嬤', '表妹', '阿伯', '阿姨', '同學', '司機', '老闆'] as const;
 export const nameOf = (seat: Seat): string => NAMES[seat] ?? '';
 export const zodiacOf = (card: CardId): string => ZODIAC[kindOf(card)] ?? '';
 

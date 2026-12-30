@@ -54,7 +54,7 @@ const still: Motion = () => undefined;
 
 export type Movable = Exclude<
   PlainThing,
-  'orange' | 'window' | 'seat' | 'scooter' | 'bicycle' | 'car'
+  'orange' | 'window' | 'seat' | 'scooter' | 'bicycle' | 'car' | 'stall'
 >;
 export const MOTIONS: Record<Movable, { readonly seconds: number; readonly motion: Motion }> = {
   pot: { seconds: 1.8, motion: pour },

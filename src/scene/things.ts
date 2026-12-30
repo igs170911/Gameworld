@@ -31,7 +31,8 @@ export type PlainThing =
   | 'seat'
   | 'scooter'
   | 'bicycle'
-  | 'car';
+  | 'car'
+  | 'stall';
 
 /** 模型零件的名字 → 是哪樣東西 */
 const NAMES: Record<string, Touch['thing']> = {
@@ -89,6 +90,7 @@ const NAMES: Record<string, Touch['thing']> = {
   pillow2: 'pillow',
   curtain: 'curtain',
   seat: 'seat',
+  stall: 'stall',
 };
 /** 街上的車和房子，名字後面還有第幾台、第幾號 */
 const NUMBERED: Record<string, Touch['thing']> = {

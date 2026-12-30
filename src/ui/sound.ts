@@ -33,6 +33,7 @@ const RECORDED = [
   'car_alarm',
   'car_kick',
   'car_pass',
+  'dice_bowl',
 ] as const;
 type Recorded = (typeof RECORDED)[number];
 /** 直接播錄音的，和播多大聲 */
@@ -62,11 +63,15 @@ const ROUGH = {
   alarm: 'car_alarm',
   dent: 'car_kick',
   pass: 'car_pass',
+  dice: 'dice_bowl',
 } as const satisfies Record<string, Recorded>;
 export type Noise = keyof typeof PLAIN | keyof typeof ROUGH | Synthesized | 'draw' | 'door';
 
 const isRough = (noise: Noise): noise is keyof typeof ROUGH => noise in ROUGH;
 const isPlain = (noise: Noise): noise is keyof typeof PLAIN => noise in PLAIN;
+
+/** 烤香腸多大聲 */
+const SIZZLE = 0.35;
 
 /** 音效：拍牌、倒茶這些用錄好的，提示音用合成的 */
 export class Sound {
@@ -75,6 +80,7 @@ export class Sound {
   private on = true;
   private breeze: Breeze | null = null;
   private engine: Engine | null = null;
+  private sizzle: ReturnType<Speaker['play']> | null = null;
 
   constructor(private readonly speaker: Speaker) {}
 
@@ -91,6 +97,7 @@ export class Sound {
     this.on = on;
     if (on) return;
     this.hearOutside(false);
+    this.fry(false);
     this.drive(null);
   }
 
@@ -99,6 +106,12 @@ export class Sound {
     this.breeze?.stop();
     const { context } = this.speaker;
     this.breeze = open && this.on && context ? new Breeze(context, this.rainy) : null;
+  }
+
+  /** 走近香腸攤，聽得到炭火滋滋響 */
+  fry(near: boolean): void {
+    this.sizzle?.stop();
+    this.sizzle = near && this.on ? this.speaker.play('sizzle', SIZZLE, { loop: true }) : null;
   }
 
   /** 發動引擎；null 是熄火 */

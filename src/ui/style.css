@@ -706,10 +706,11 @@ label span {
   min-height: 92px;
 }
 
+/* 放在動作按鈕的上面，才不會被蓋住 */
 #poke {
   position: fixed;
-  right: 82px;
-  bottom: 156px;
+  right: 14px;
+  bottom: 226px;
   min-height: 60px;
   font-size: 20px;
 }

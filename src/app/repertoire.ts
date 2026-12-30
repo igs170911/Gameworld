@@ -8,6 +8,7 @@ import type { Brawl } from './brawl';
 import type { Deeds } from './deeds';
 import type { Marksman } from './marksman';
 import type { Pranks } from './pranks';
+import type { Snack } from './snack';
 import type { Wardrobe } from './wardrobe';
 
 type Show = readonly [label: string, gesture: Gesture];
@@ -50,6 +51,7 @@ export interface Repertoire {
   readonly pranks: Pranks;
   readonly wardrobe: Wardrobe;
   readonly marksman: Marksman;
+  readonly snack: Snack;
 }
 
 /** 坐在地上、靠牆 */
@@ -95,7 +97,7 @@ function mischief({ brawl, pranks }: Repertoire): TalkChoice[] {
 
 /** 一頁一頁的：日常、打招呼、好玩的 */
 function open(world: Repertoire, page: number): void {
-  const { stage, deeds, wardrobe } = world;
+  const { stage, deeds, wardrobe, snack } = world;
   const list = (shows: readonly Show[]): TalkChoice[] =>
     shows.map(([label, gesture]) =>
       choice(label, () => {
@@ -105,7 +107,7 @@ function open(world: Repertoire, page: number): void {
   // 外面沒有牌桌可以掀，家人也不在
   const wild = stage.outing.out ? [] : mischief(world);
   const pages = [
-    ['日常', [...wardrobe.quick(), ...list(DAILY), ...rests(stage)]],
+    ['日常', [...snack.bites(), ...wardrobe.quick(), ...list(DAILY), ...rests(stage)]],
     ['打招呼', list(GREETINGS)],
     ['好玩的', [...toys(world), ...list(FUN), ...wild]],
   ] as const;

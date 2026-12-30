@@ -15,7 +15,11 @@ vec3 lampsOn(vec3 at, vec3 facing) {
     vec3 to = lamps[i] - at;
     float far = length(to);
     to /= far;
-    sum += max(dot(facing, to), 0.0) * smoothstep(0.05, 0.45, to.y) / (1.0 + far * far / 1500.0);
+    // 燈泡就在旁邊的時候不要亮到全白
+    // 掛得低的小燈泡照不遠，路燈才照得到對面
+    float reach = mix(260.0, 1500.0, smoothstep(16.0, 40.0, lamps[i].y));
+    float glare = mix(0.3, 1.0, smoothstep(6.0, 34.0, far));
+    sum += glare * max(dot(facing, to), 0.0) * smoothstep(0.05, 0.45, to.y) / (1.0 + far * far / reach);
   }
   vec3 back = beamAt - at;
   float way = length(back);

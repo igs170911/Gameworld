@@ -63,6 +63,7 @@ export const VERBS: Record<Touch['thing'], string> = {
   bicycle: '按鈴',
   car: '按喇叭',
   house: '進去看看',
+  stall: '香腸攤',
 };
 
 type Say = (random: Random) => Reaction;
@@ -93,6 +94,7 @@ const SIMPLE: Record<Simple, Say> = {
   scooter: () => ({ note: '叭叭！', noise: 'beep' }),
   bicycle: () => ({ note: '叮鈴，叮鈴', noise: 'bell' }),
   car: () => ({ note: '叭——', noise: 'horn' }),
+  stall: () => ({ note: '香腸滋滋響，好香', noise: 'click' }),
 };
 
 /** 摸了東西之後，畫面上寫什麼、發什麼聲音 */

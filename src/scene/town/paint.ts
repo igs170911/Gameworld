@@ -82,8 +82,11 @@ void main() {
   float gloss = vFinish.g;
   // 貼圖的透明度存「這裡是不是烤漆」：只有烤漆換顏色，輪胎和燈不變
   color.rgb = mix(color.rgb, color.rgb * tint, clamp((1.0 - color.a) / 0.4, 0.0, 1.0));
+  // 幾乎全透明的地方會自己發亮：木炭、燈泡、燈箱
+  vec3 ember = color.rgb * smoothstep(0.55, 0.0, color.a) * mix(0.35, 1.5, dusk);
   color.a = 1.0;
 #else
+  vec3 ember = vec3(0.0);
   vec4 color = vec4(vFinish, 1.0);
   float hidden = 1.0;
   float gloss = 0.25;
@@ -107,6 +110,7 @@ void main() {
   color.rgb += lampsOn(vWorld, mirror) * pow(gloss, 0.5) * 0.12 * dusk;
   float glint = pow(max(dot(mirror, toSun), 0.0), mix(12.0, 260.0, gloss));
   color.rgb += sunlight * glint * gloss * gloss * shade * 1.6 * (1.0 - dusk);
+  color.rgb += ember;
   ${FINISH}
   gl_FragColor = color;
   #include <colorspace_fragment>

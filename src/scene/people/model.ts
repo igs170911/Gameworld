@@ -61,8 +61,8 @@ function fit(clips: Clips, ratio: number, manner: Files['manner']): Clips {
   return made;
 }
 
-/** 喝汽水跟喝茶是同一個動作，只是手上多一罐 */
-const SAME = { soda: 'drink' } as const;
+/** 喝汽水、吃香腸跟喝茶是同一個動作，只是手上多一樣東西 */
+const SAME = { soda: 'drink', snack: 'drink' } as const;
 
 /** 錄動作的人，腰離地多高 */
 const RECORDED_HIPS = 8.95;

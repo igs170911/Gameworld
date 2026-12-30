@@ -43,6 +43,7 @@ export type Gesture =
   | 'reach'
   | 'drink'
   | 'soda'
+  | 'snack'
   | 'smoke'
   | 'phone'
   | 'text'

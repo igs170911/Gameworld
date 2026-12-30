@@ -12,7 +12,7 @@ const ON_THE_MOVE: ReadonlySet<Gesture> = new Set([
 /** 這些只用到上半身，走起來腳照走 */
 const CARRIED: ReadonlySet<Gesture> = new Set([
   ...(['wave', 'laugh', 'cheer', 'clap', 'shrug', 'talk', 'scold', 'drink', 'scratch'] as const),
-  ...(['soda', 'smoke', 'phone', 'text', 'photo', 'selfie', 'salute', 'thumb'] as const),
+  ...(['soda', 'snack', 'smoke', 'phone', 'text', 'photo', 'selfie', 'salute', 'thumb'] as const),
   ...(['nod', 'refuse', 'fireSling'] as const),
 ]);
 /** 這些一走動就不做了 */

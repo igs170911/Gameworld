@@ -55,4 +55,12 @@ export const STRANGERS: Readonly<Record<Stranger, Files>> = {
     manner: 'm',
     scale: 0.95,
   },
+  vendor: {
+    model: driver,
+    look: { top: 'tee', bottom: 'jeans', shoes: 'canvas_shoes', hat: 'cap' },
+    skins: { head: [driverHead, driverHeadBumps], opacity: [driverHair] },
+    hair: { locks: driverLocks, color: '#1f1a17' },
+    manner: 'm',
+    scale: 0.94,
+  },
 };
